@@ -156,7 +156,7 @@ html,
 body,
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) #0d0f11;
+  scrollbar-color: #E11D48 #0d0f11;
 }
 
 /* WebKit / Chromium (Chrome, Edge, Opera, Safari) */
@@ -170,7 +170,7 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.22);
+  background-color: #E11D48;
   border-radius: 9999px;
   border: 2px solid #0d0f11;
   background-clip: padding-box;
@@ -178,11 +178,11 @@ body,
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.38);
+  background-color: #F43F5E;
 }
 
 ::-webkit-scrollbar-thumb:active {
-  background-color: rgba(255, 255, 255, 0.55);
+  background-color: #BE123C;
 }
 
 /* Eliminate browser default triangle arrow buttons completely */
@@ -350,15 +350,21 @@ html.light .hover\:text-white:hover:not([data-dark-media] *) {
 html.light,
 html.light body,
 html.light * {
-  scrollbar-color: rgba(17, 24, 39, 0.22) #F3F4F6;
+  scrollbar-color: #BE123C #F3F4F6;
 }
 html.light ::-webkit-scrollbar-track,
 html.light ::-webkit-scrollbar-corner {
   background: #F3F4F6;
 }
 html.light ::-webkit-scrollbar-thumb {
-  background-color: rgba(17, 24, 39, 0.22);
+  background-color: #BE123C;
   border-color: #F3F4F6;
+}
+html.light ::-webkit-scrollbar-thumb:hover {
+  background-color: #E11D48;
+}
+html.light ::-webkit-scrollbar-thumb:active {
+  background-color: #9F1239;
 }
 
 /* Dark Mode adaptation for light-first User Portal */

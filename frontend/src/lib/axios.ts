@@ -9,6 +9,9 @@ export const getBackendBaseUrl = (): string => {
   if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')) {
     return envUrl;
   }
+  if (import.meta.env.DEV) {
+    return '';
+  }
   const host = typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
   return `http://${host}:8000`;
 };

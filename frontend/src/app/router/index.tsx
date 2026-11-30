@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { ProtectedRoute } from '../../components/shared/ProtectedRoute';
+import { PATHS } from './paths';
 
 // Layouts
 import { PublicLayout } from '../../layouts/public/PublicLayout';
@@ -54,6 +55,44 @@ import { IntelligenceAiInsightsPage } from '../../pages/intelligence/Intelligenc
 import { IntelligenceDataSourcesPage } from '../../pages/intelligence/IntelligenceDataSourcesPage';
 import { IntelligenceEventsPage } from '../../pages/intelligence/IntelligenceEventsPage';
 import { IntelligenceAlertOperationsPage } from '../../pages/intelligence/IntelligenceAlertOperationsPage';
+
+const AUTH_PATHS = new Set<string>([
+  PATHS.PUBLIC.LOGIN,
+  PATHS.PUBLIC.REGISTER,
+  PATHS.PUBLIC.FORGOT_PASSWORD,
+  PATHS.PUBLIC.RESET_PASSWORD,
+]);
+
+function resetAreaToInitialOnReload(): void {
+  if (typeof window === 'undefined') return;
+
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+  window.scrollTo(0, 0);
+
+  const navEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (navEntry?.type !== 'reload') return;
+
+  const { pathname, search, hash } = window.location;
+  let targetPath: string = PATHS.PUBLIC.HOME;
+
+  if (pathname.startsWith('/user')) {
+    targetPath = PATHS.USER.DASHBOARD;
+  } else if (pathname.startsWith('/admin')) {
+    targetPath = PATHS.ADMIN.DASHBOARD;
+  } else if (pathname.startsWith('/intelligence-center')) {
+    targetPath = PATHS.INTELLIGENCE.OVERVIEW;
+  } else if (AUTH_PATHS.has(pathname)) {
+    targetPath = pathname;
+  }
+
+  if (pathname !== targetPath || search || hash) {
+    window.history.replaceState(null, '', targetPath);
+  }
+}
+
+resetAreaToInitialOnReload();
 
 export const router = createBrowserRouter([
   // Area A: Public Website

@@ -741,7 +741,12 @@ export const HomePage: React.FC = () => {
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
         className="relative py-6 sm:py-8"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {/* Subtle Ambient Depth Behind Elevated Cards */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-6 top-6 bottom-4 rounded-3xl bg-gradient-to-r from-rose-500/[0.05] via-rose-500/[0.08] to-rose-500/[0.05] dark:from-rose-500/[0.07] dark:via-rose-500/[0.11] dark:to-rose-500/[0.07] blur-2xl"
+        />
+        <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {[
             {
               index: '01',
@@ -789,7 +794,7 @@ export const HomePage: React.FC = () => {
                 viewport={{ once: true, margin: '-20px' }}
                 transition={{ duration: 0.45, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
                 whileHover={{ y: -6, transition: { duration: 0.22 } }}
-                className="group relative overflow-hidden p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#141716] border border-neutral-200/90 dark:border-neutral-800 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(15,23,42,0.05)] hover:shadow-[0_22px_44px_-14px_rgba(190,18,60,0.18),0_8px_16px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_14px_32px_-12px_rgba(0,0,0,0.65)] hover:border-rose-300 dark:hover:border-rose-700/60 transition-all duration-300 flex flex-col justify-between cursor-default"
+                className="group relative overflow-hidden p-6 sm:p-7 rounded-2xl bg-white dark:bg-gradient-to-b dark:from-[#1c201e] dark:to-[#131615] border border-neutral-200/95 dark:border-white/[0.10] shadow-[0_18px_40px_-14px_rgba(15,23,42,0.16),0_6px_14px_-4px_rgba(15,23,42,0.07)] hover:shadow-[0_28px_54px_-14px_rgba(190,18,60,0.24),0_12px_22px_-6px_rgba(15,23,42,0.10)] dark:shadow-[0_20px_48px_-12px_rgba(0,0,0,0.90),0_8px_24px_-8px_rgba(225,29,72,0.18),inset_0_1px_0_0_rgba(255,255,255,0.10)] dark:hover:shadow-[0_28px_56px_-12px_rgba(0,0,0,0.95),0_12px_32px_-8px_rgba(225,29,72,0.32),inset_0_1px_0_0_rgba(255,255,255,0.16)] hover:border-rose-300 dark:hover:border-rose-500/50 transition-all duration-300 flex flex-col justify-between cursor-default"
               >
                 {/* Top Crimson Accent Bar */}
                 <div className="absolute top-0 left-6 right-6 h-[2px] rounded-b-full bg-gradient-to-r from-rose-600/80 via-rose-500/40 to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
