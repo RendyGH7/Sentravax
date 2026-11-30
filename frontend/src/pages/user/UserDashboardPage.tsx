@@ -94,7 +94,7 @@ export const UserDashboardPage: React.FC = () => {
       <div className="p-5 rounded-2xl bg-[#FFFFFF] border border-[#E5E7EB] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F43F5E] animate-pulse" />
+            <span className="w-1 h-3 rounded-[1px] bg-[#F43F5E]" />
             <span className="text-[11px] font-mono uppercase text-[#BE123C] font-bold">
               PORTAL WARGA SIAGA AKTIF
             </span>

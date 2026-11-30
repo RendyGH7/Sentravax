@@ -293,7 +293,7 @@ export const UserNotificationsPage: React.FC = () => {
       <div className="p-6 rounded-2xl bg-[#FFFFFF] border border-[#E5E7EB] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0 max-w-full">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F43F5E] animate-pulse"></span>
+            <span className="w-1 h-3 rounded-[1px] bg-[#F43F5E]"></span>
             <span className="text-xs font-mono uppercase text-[#BE123C] font-bold">
               Notification Engine Active
             </span>

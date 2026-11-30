@@ -66,7 +66,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span
-              className={`w-2.5 h-2.5 rounded-full ${
+              className={`w-1 h-3 rounded-[1px] ${
                 systemHealth?.database_connected ? 'bg-[#10B981] animate-pulse' : 'bg-[#EF4444]'
               }`}
             />

@@ -38,7 +38,7 @@ export const IntelligenceMapPage: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-4 rounded-2xl bg-[#0F172A] border border-[#1E293B] text-white shadow-md">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="w-1 h-3 rounded-[1px] bg-emerald-400" />
             <h1 className="text-base sm:text-lg font-extrabold tracking-tight flex items-center gap-2">
               <Layers className="w-5 h-5 text-emerald-400" />
               Earth Intelligence Map — Multi-Hazard Analytical GIS

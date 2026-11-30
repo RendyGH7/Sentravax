@@ -400,7 +400,7 @@ export const PublicEducationPage: React.FC = () => {
                               <ul className="space-y-1.5 text-xs text-neutral-300">
                                 {sec.content.map((c, cIdx) => (
                                   <li key={cIdx} className="flex items-start gap-2 leading-relaxed">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0 mt-1.5" />
+                                    <span className="w-1 h-3 rounded-[1px] bg-rose-400 shrink-0 mt-1" aria-hidden="true" />
                                     <span>{c}</span>
                                   </li>
                                 ))}

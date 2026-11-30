@@ -337,7 +337,7 @@ export const IntelligenceAiInsightsPage: React.FC = () => {
       <div className="p-5 sm:p-6 rounded-2xl bg-[#161616] border border-[#2C2C2C] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse"></span>
+            <span className="w-1 h-3 rounded-[1px] bg-[#10B981]"></span>
             <span className="font-mono uppercase text-[#F59E0B] font-bold tracking-wide">
               KECERDASAN PROAKTIF & VERIFIKASI INTELIJEN
             </span>

@@ -177,7 +177,7 @@ export const UserLayout: React.FC = () => {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#F43F5E]"></span>
+              <span className="w-1 h-3 rounded-[1px] bg-[#F43F5E]"></span>
               <h2 className="text-sm font-bold text-[#111827] tracking-tight">Portal Warga SENTRAVAX</h2>
             </div>
           </div>

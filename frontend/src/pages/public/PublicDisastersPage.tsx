@@ -385,7 +385,7 @@ export const PublicDisastersPage: React.FC = () => {
           <div ref={mapSectionRef} className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 shadow-xs space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-neutral-800">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                <div className="w-1 h-3 rounded-[1px] bg-rose-500" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-white">Peta Geospasial Bencana Real-Time</h3>
                 <span className="text-xs text-neutral-400 hidden sm:inline">| Klik penanda untuk detail &amp; fokus</span>
               </div>
@@ -729,7 +729,7 @@ export const PublicDisastersPage: React.FC = () => {
                           <div
                             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border ${sev.badgeClass}`}
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full ${sev.dotClass}`} />
+                            <span className={`w-1 h-2.5 rounded-[1px] ${sev.dotClass}`} aria-hidden="true" />
                             <span>{sev.label}</span>
                           </div>
                         </div>
@@ -827,7 +827,7 @@ export const PublicDisastersPage: React.FC = () => {
                   type="button"
                   disabled={currentPage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Sebelumnya</span>
@@ -846,7 +846,7 @@ export const PublicDisastersPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setCurrentPage(p)}
-                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-colors ${
+                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             isCurrent
                               ? 'bg-rose-700 text-white shadow-xs'
                               : 'bg-neutral-900 text-neutral-300 border border-neutral-700 hover:bg-neutral-800 hover:text-white'
@@ -862,7 +862,7 @@ export const PublicDisastersPage: React.FC = () => {
                   type="button"
                   disabled={currentPage >= lastPage}
                   onClick={() => setCurrentPage((p) => Math.min(lastPage, p + 1))}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
                 >
                   <span>Berikutnya</span>
                   <ChevronRight className="w-3.5 h-3.5" />

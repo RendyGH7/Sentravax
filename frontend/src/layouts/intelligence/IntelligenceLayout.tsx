@@ -84,7 +84,7 @@ export const IntelligenceLayout: React.FC = () => {
         <div className="p-3.5 mx-3 my-3 rounded-xl bg-[#212121] border border-[#2C2C2C]">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-mono uppercase text-[#D4D4D4] flex items-center gap-1.5 font-bold">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+              <span className="w-1 h-3 rounded-[1px] bg-[#10B981]"></span>
               Aliran Telemetri Multi-Hazard
             </span>
             <span className="text-[10px] font-mono text-[#10B981] font-bold">NORMAL</span>
@@ -158,7 +158,7 @@ export const IntelligenceLayout: React.FC = () => {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
+              <span className="w-1 h-3 rounded-[1px] bg-[#10B981] shrink-0"></span>
               <h2 className="text-xs sm:text-sm font-bold tracking-wide text-[#FFFFFF] uppercase font-mono truncate">
                 Pusat Komando Intelijen Geospasial
               </h2>

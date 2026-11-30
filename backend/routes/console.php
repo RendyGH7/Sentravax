@@ -201,16 +201,19 @@ Artisan::command('sentravax:sync-sources', function (\App\Services\ExternalData\
     ->name('sentravax-prune-failed-jobs');
 
 Artisan::command('sentravax:backup', function () {
-    $this->info('Starting database backup procedure...');
-    $dir = storage_path('app/backups');
-    if (!is_dir($dir)) {
-        mkdir($dir, 0755, true);
+    $this->info('Starting database & media backup procedure...');
+    $timestamp = date('Y_m_d_His');
+    $bundleDir = storage_path('app/backups' . DIRECTORY_SEPARATOR . 'sentravax_backup_' . $timestamp);
+    if (! is_dir($bundleDir)) {
+        mkdir($bundleDir, 0755, true);
     }
-    $filename = 'sentravax_backup_' . date('Y_m_d_His') . '.sql';
-    $filepath = $dir . DIRECTORY_SEPARATOR . $filename;
+
+    $dbFile = $bundleDir . DIRECTORY_SEPARATOR . 'database.sql';
+    $mediaFile = $bundleDir . DIRECTORY_SEPARATOR . 'public_uploads.tar.gz';
+    $manifestFile = $bundleDir . DIRECTORY_SEPARATOR . 'manifest.json';
 
     $pgDump = env('PG_DUMP_PATH');
-    if (!$pgDump) {
+    if (! $pgDump) {
         $commonPaths = [
             'C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe',
             'C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe',
@@ -233,20 +236,65 @@ Artisan::command('sentravax:backup', function () {
     $dbUser = config('database.connections.pgsql.username', 'postgres');
     $dbPass = config('database.connections.pgsql.password', '');
 
-    if ($pgDump && file_exists($pgDump)) {
-        putenv("PGPASSWORD={$dbPass}");
-        $cmd = sprintf('"%s" -h %s -p %s -U %s -F p -b -v -f "%s" %s', $pgDump, $dbHost, $dbPort, $dbUser, $filepath, $dbName);
-        exec($cmd, $output, $returnVar);
-        putenv("PGPASSWORD");
+    if (! $pgDump || ! file_exists($pgDump)) {
+        $this->error('pg_dump binary not found. Backup failed.');
+        return 1;
+    }
 
-        if ($returnVar === 0 && file_exists($filepath)) {
-            $size = round(filesize($filepath) / 1024, 2);
-            $this->info("Backup successfully generated at: {$filepath} ({$size} KB)");
-            return 0;
+    putenv("PGPASSWORD={$dbPass}");
+    $cmd = sprintf('"%s" -h %s -p %s -U %s -F p -b -v -f "%s" %s', $pgDump, $dbHost, $dbPort, $dbUser, $dbFile, $dbName);
+    exec($cmd, $output, $returnVar);
+    putenv('PGPASSWORD');
+
+    if ($returnVar !== 0 || ! file_exists($dbFile) || filesize($dbFile) === 0) {
+        $this->error('pg_dump execution failed. Backup aborted.');
+        return 1;
+    }
+
+    // Archive user-uploaded public files (excluding dotfiles/secrets)
+    $publicStorage = storage_path('app/public');
+    $mediaCount = 0;
+    $tarPath = $bundleDir . DIRECTORY_SEPARATOR . 'public_uploads.tar';
+    if (is_dir($publicStorage)) {
+        if (file_exists($tarPath)) {
+            @unlink($tarPath);
+        }
+        if (file_exists($mediaFile)) {
+            @unlink($mediaFile);
+        }
+        $phar = new \PharData($tarPath);
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($publicStorage, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile() && ! str_starts_with($file->getFilename(), '.')) {
+                $relPath = ltrim(str_replace($publicStorage, '', $file->getPathname()), '\\/');
+                $phar->addFile($file->getPathname(), str_replace('\\', '/', $relPath));
+                $mediaCount++;
+            }
+        }
+        if ($mediaCount > 0) {
+            $phar->compress(\Phar::GZ);
+        }
+        unset($phar);
+        if (file_exists($tarPath)) {
+            @unlink($tarPath);
         }
     }
 
-    $this->error('pg_dump binary not found or backup failed.');
-    $this->line(sprintf('Expected syntax: pg_dump -h %s -p %s -U %s -F p -b -v -f "%s" %s', $dbHost, $dbPort, $dbUser, $filepath, $dbName));
-    return 1;
-})->purpose('Execute or prepare a database backup');
+    $manifest = [
+        'created_at' => now()->toIso8601String(),
+        'database' => $dbName,
+        'database_file' => 'database.sql',
+        'database_bytes' => filesize($dbFile),
+        'database_sha256' => hash_file('sha256', $dbFile),
+        'media_file' => file_exists($mediaFile) ? 'public_uploads.tar.gz' : null,
+        'media_file_count' => $mediaCount,
+        'media_sha256' => file_exists($mediaFile) ? hash_file('sha256', $mediaFile) : null,
+    ];
+    file_put_contents($manifestFile, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+    $sizeKb = round(filesize($dbFile) / 1024, 2);
+    $this->info("Backup bundle created at: {$bundleDir} (DB: {$sizeKb} KB, Media files: {$mediaCount})");
+    return 0;
+})->purpose('Execute consistent database and public-upload media backup with SHA-256 manifest');

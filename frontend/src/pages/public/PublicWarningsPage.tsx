@@ -732,7 +732,7 @@ export const PublicWarningsPage: React.FC = () => {
 
                           {/* Status Badge */}
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border flex items-center gap-1 ${stat.badgeClass}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${stat.dotClass}`} />
+                            <span className={`w-1 h-2.5 rounded-[1px] ${stat.dotClass}`} aria-hidden="true" />
                             <span>{stat.label}</span>
                           </span>
                         </div>
@@ -848,7 +848,7 @@ export const PublicWarningsPage: React.FC = () => {
                   type="button"
                   disabled={currentPage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Sebelumnya</span>
@@ -867,7 +867,7 @@ export const PublicWarningsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setCurrentPage(p)}
-                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-colors ${
+                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             isCurrent
                               ? 'bg-amber-700 text-white shadow-xs'
                               : 'bg-neutral-900 text-neutral-300 border border-neutral-700 hover:bg-neutral-800 hover:text-white'
@@ -883,7 +883,7 @@ export const PublicWarningsPage: React.FC = () => {
                   type="button"
                   disabled={currentPage >= lastPage}
                   onClick={() => setCurrentPage((p) => Math.min(lastPage, p + 1))}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
                 >
                   <span>Berikutnya</span>
                   <ChevronRight className="w-3.5 h-3.5" />

@@ -91,7 +91,7 @@ export const Badge: React.FC<BadgeProps> = ({
         )}
         {...props}
       >
-        <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', statusConfig.dotClass)} aria-hidden="true" />
+        <span className={cn('w-1 h-2.5 rounded-[1px] shrink-0', statusConfig.dotClass)} aria-hidden="true" />
         {children || statusConfig.label}
       </span>
     );
@@ -157,7 +157,7 @@ export const Badge: React.FC<BadgeProps> = ({
       )}
       {...props}
     >
-      {dot && <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', getDotColor())} aria-hidden="true" />}
+      {dot && <span className={cn('w-1 h-2.5 rounded-[1px] shrink-0', getDotColor())} aria-hidden="true" />}
       {children}
     </span>
   );

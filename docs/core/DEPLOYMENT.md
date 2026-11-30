@@ -153,21 +153,32 @@ Note: External sync feeds only execute for sources marked `status = active`. Kee
 
 ---
 
-## 8. Database Backup & Restore Procedures
+## 8. Database & Media Backup & Disaster Recovery
 
-### 8.1 Automated & Manual Backup
+### 8.1 Automated & Manual Backup Bundle
 ```bash
 cd /var/www/sentravax/backend
 php artisan sentravax:backup
 ```
-Output is written to `storage/app/backups/sentravax_backup_YYYY_MM_DD_HHMMSS.sql`.
+Creates a timestamped bundle at `storage/app/backups/sentravax_backup_YYYY_MM_DD_His/` containing:
+- `database.sql` (PostgreSQL + PostGIS dump, no `.env` or secrets)
+- `public_uploads.tar.gz` (consistent snapshot of `storage/app/public` user uploads)
+- `manifest.json` (file sizes and SHA-256 checksums for integrity verification)
 
-### 8.2 Restore to Clean Database
+**Off-Server & Encryption Recommendation**: Sync completed backup bundles to encrypted off-server object storage (e.g., S3/R2 with server-side encryption or `gpg` / `age` client-side encryption) and retain local copies for 14 days.
+
+### 8.2 Full Restore (Database + Uploaded Media)
+1. Verify checksums in `manifest.json` (`sha256sum database.sql public_uploads.tar.gz`).
+2. Restore database to a clean target database:
 ```bash
 psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE sentravax_restore;"
-psql -h 127.0.0.1 -U postgres -d sentravax_restore -v ON_ERROR_STOP=1 -f /path/to/sentravax_backup_YYYY_MM_DD_HHMMSS.sql
+psql -h 127.0.0.1 -U postgres -d sentravax_restore -v ON_ERROR_STOP=1 -f /path/to/sentravax_backup_YYYY_MM_DD_His/database.sql
 ```
-Verify PostGIS, table count (`39`), migrations (`26`), and critical row counts before switching traffic.
+3. Restore uploaded media files:
+```bash
+tar -xzf /path/to/sentravax_backup_YYYY_MM_DD_His/public_uploads.tar.gz -C /var/www/sentravax/backend/storage/app/public
+```
+4. Verify PostGIS, table count (`39`), migrations (`26`), `storage:link`, and uploaded image accessibility before switching traffic.
 
 ---
 

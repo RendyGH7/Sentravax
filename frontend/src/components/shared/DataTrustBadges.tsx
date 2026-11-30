@@ -60,7 +60,7 @@ export const ConnectivityBadge: React.FC<ConnectivityBadgeProps> = ({ state, siz
           title="Dimensi A: Konektivitas LIVE (Terhubung langsung dengan streaming telemetri aktif)"
           className={`inline-flex items-center gap-1 font-mono font-bold rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 ${sizeClasses} ${className}`}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="w-1 h-2.5 rounded-[1px] bg-emerald-400" aria-hidden="true" />
           <Wifi className={iconSize} /> LIVE
         </span>
       );

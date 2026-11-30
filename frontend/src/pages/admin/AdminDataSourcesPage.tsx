@@ -209,7 +209,7 @@ export const AdminDataSourcesPage: React.FC = () => {
       <div className="p-6 rounded-2xl bg-[#161616] border border-[#2C2C2C] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse" />
+            <span className="w-1 h-3 rounded-[1px] bg-[#10B981]" />
             <span className="text-xs font-mono uppercase text-[#10B981] font-bold">
               Data Ingestion & Operational Monitor
             </span>
@@ -458,7 +458,7 @@ export const AdminDataSourcesPage: React.FC = () => {
                       }`}
                     >
                       <span
-                        className={`w-2 h-2 rounded-full ${
+                        className={`w-1 h-2.5 rounded-[1px] ${
                           source.status === 'active' ? 'bg-emerald-400' : 'bg-zinc-500'
                         }`}
                       />

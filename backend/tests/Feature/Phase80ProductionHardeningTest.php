@@ -198,4 +198,17 @@ class Phase80ProductionHardeningTest extends TestCase
         $response->assertHeader('X-Frame-Options', 'DENY');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
+
+    public function test_backup_command_returns_non_zero_when_pg_dump_missing(): void
+    {
+        $prev = getenv('PG_DUMP_PATH');
+        putenv('PG_DUMP_PATH=/nonexistent/pg_dump_missing');
+
+        try {
+            $this->artisan('sentravax:backup')
+                ->assertExitCode(1);
+        } finally {
+            putenv($prev === false ? 'PG_DUMP_PATH' : "PG_DUMP_PATH={$prev}");
+        }
+    }
 }

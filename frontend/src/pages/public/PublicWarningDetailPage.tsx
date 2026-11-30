@@ -474,7 +474,7 @@ export const PublicWarningDetailPage: React.FC = () => {
 
                   {/* Status Badge */}
                   <span className={`px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${stat.badgeClass}`}>
-                    <span className={`w-2 h-2 rounded-full ${stat.dotClass}`} />
+                    <span className={`w-1 h-3 rounded-[1px] ${stat.dotClass}`} aria-hidden="true" />
                     <span>{stat.label}</span>
                   </span>
                 </div>
