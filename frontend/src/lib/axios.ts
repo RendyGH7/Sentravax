@@ -1,32 +1,45 @@
 import axios from 'axios';
 
+const isLocalHost = (hostname: string): boolean =>
+  hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+
+const parseExplicitRemoteUrl = (rawUrl: string | undefined): URL | null => {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !isLocalHost(parsed.hostname)) {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
 /**
- * Determine root backend URL while guaranteeing exact hostname matching (localhost vs 127.0.0.1)
- * to avoid browser cookie cross-origin domain isolation issues.
+ * Determine root backend URL.
+ * - Development: uses relative same-origin paths so Vite dev proxy handles /api, /sanctum, /storage.
+ * - Production: uses explicit non-localhost VITE_BACKEND_URL if configured, otherwise always uses
+ *   same-origin relative paths ('') behind reverse proxy (never falls back to localhost:8000).
  */
 export const getBackendBaseUrl = (): string => {
-  const envUrl = import.meta.env.VITE_BACKEND_URL;
-  if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')) {
-    return envUrl;
-  }
   if (import.meta.env.DEV) {
     return '';
   }
-  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-    // Production hosted behind reverse proxy: use same-origin relative API paths
-    return '';
-  }
-  const host = typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
-  return `http://${host}:8000`;
+  const remoteBackend = parseExplicitRemoteUrl(import.meta.env.VITE_BACKEND_URL);
+  return remoteBackend ? remoteBackend.origin : '';
 };
 
 /**
  * Determine API v1 base URL.
  */
 export const getBaseApiUrl = (): string => {
-  const envApiUrl = import.meta.env.VITE_API_BASE_URL;
-  if (envApiUrl && !envApiUrl.includes('localhost') && !envApiUrl.includes('127.0.0.1')) {
-    return envApiUrl;
+  if (import.meta.env.DEV) {
+    return '/api/v1';
+  }
+  const remoteApi = parseExplicitRemoteUrl(import.meta.env.VITE_API_BASE_URL);
+  if (remoteApi) {
+    return remoteApi.toString().replace(/\/+$/, '');
   }
   return `${getBackendBaseUrl()}/api/v1`;
 };

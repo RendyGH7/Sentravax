@@ -107,18 +107,22 @@ class AppServiceProvider extends ServiceProvider
             if (app()->environment('testing') && ! $request->hasHeader('X-Test-Rate-Limit')) {
                 return Limit::none();
             }
-            return Limit::perMinute(15)
-                ->by($request->ip())
-                ->response(function (Request $request, array $headers) {
-                    $retryAfter = (int) ($headers['Retry-After'] ?? 60);
+            $throttleResponse = function (Request $request, array $headers) {
+                $retryAfter = (int) ($headers['Retry-After'] ?? 60);
 
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Terlalu banyak percobaan pelacakan laporan. Silakan tunggu {$retryAfter} detik.",
-                        'error' => 'TOO_MANY_REQUESTS',
-                        'retry_after' => $retryAfter,
-                    ], 429, $headers);
-                });
+                return response()->json([
+                    'success' => false,
+                    'message' => "Terlalu banyak percobaan pelacakan laporan. Silakan tunggu {$retryAfter} detik.",
+                    'error' => 'TOO_MANY_REQUESTS',
+                    'retry_after' => $retryAfter,
+                ], 429, $headers);
+            };
+            $normalizedCode = strtoupper(trim((string) $request->route('trackingCode', 'none')));
+
+            return [
+                Limit::perMinute(15)->by((string) $request->ip())->response($throttleResponse),
+                Limit::perMinute(8)->by('track-code:' . $normalizedCode)->response($throttleResponse),
+            ];
         });
     }
 

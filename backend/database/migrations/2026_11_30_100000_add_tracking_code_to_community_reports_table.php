@@ -15,17 +15,21 @@ return new class extends Migration
             });
         }
 
-        // Backfill any existing rows with high-entropy non-enumerable tracking codes
+        // Backfill any existing rows with collision-checked high-entropy tracking codes
         DB::table('community_reports')
             ->whereNull('tracking_code')
             ->orderBy('id')
             ->select('id')
             ->chunkById(100, function ($rows) {
                 foreach ($rows as $row) {
+                    do {
+                        $code = 'SVX-REP-' . strtoupper(bin2hex(random_bytes(5)));
+                    } while (DB::table('community_reports')->where('tracking_code', $code)->exists());
+
                     DB::table('community_reports')
                         ->where('id', $row->id)
                         ->update([
-                            'tracking_code' => 'SVX-REP-' . strtoupper(bin2hex(random_bytes(5))),
+                            'tracking_code' => $code,
                         ]);
                 }
             });

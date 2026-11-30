@@ -60,7 +60,15 @@ class PublicReportTrackingSecurityTest extends TestCase
     {
         $report = $this->seedReport(['status' => 'pending']);
 
-        $this->assertMatchesRegularExpression('/^SVX-REP-[A-F0-9]{10}$/', $report->tracking_code);
+        $this->assertMatchesRegularExpression('/^SVX-REP-[A-F0-9]{16}$/', $report->tracking_code);
+
+        $legacyReport = $this->seedReport([
+            'tracking_code' => 'SVX-REP-A1B2C3D4E5',
+            'status' => 'pending',
+        ]);
+        $this->getJson("/api/v1/public/reports/{$legacyReport->tracking_code}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.tracking_code', 'SVX-REP-A1B2C3D4E5');
 
         $res = $this->getJson("/api/v1/public/reports/{$report->tracking_code}");
 
@@ -127,18 +135,34 @@ class PublicReportTrackingSecurityTest extends TestCase
     public function test_public_tracking_endpoint_enforces_rate_limiting(): void
     {
         RateLimiter::clear('public-report-track|127.0.0.1');
+        RateLimiter::clear('public-report-track|track-code:SVX-REP-AAAAABBBBBCCCC');
 
-        for ($i = 0; $i < 15; $i++) {
+        // 1. Per-code throttle: 8 attempts allowed, 9th blocked with 429
+        for ($i = 0; $i < 8; $i++) {
             $res = $this->withHeader('X-Test-Rate-Limit', '1')
-                ->getJson('/api/v1/public/reports/SVX-REP-AAAAABBBBB');
+                ->getJson('/api/v1/public/reports/SVX-REP-AAAAABBBBBCCCC');
+            $this->assertEquals(404, $res->getStatusCode());
+        }
+
+        $this->withHeader('X-Test-Rate-Limit', '1')
+            ->getJson('/api/v1/public/reports/SVX-REP-AAAAABBBBBCCCC')
+            ->assertStatus(429)
+            ->assertJsonPath('error', 'TOO_MANY_REQUESTS');
+
+        // 2. Per-IP throttle across distinct codes: 7 more attempts (total 15), 16th blocked with 429
+        for ($i = 0; $i < 7; $i++) {
+            $code = 'SVX-REP-' . str_pad((string) ($i + 1), 16, '0', STR_PAD_LEFT);
+            $res = $this->withHeader('X-Test-Rate-Limit', '1')
+                ->getJson("/api/v1/public/reports/{$code}");
             $this->assertEquals(404, $res->getStatusCode());
         }
 
         $blocked = $this->withHeader('X-Test-Rate-Limit', '1')
-            ->getJson('/api/v1/public/reports/SVX-REP-AAAAABBBBB');
+            ->getJson('/api/v1/public/reports/SVX-REP-FFFFFFFFFFFFFFFF');
         $blocked->assertStatus(429)
             ->assertJsonPath('error', 'TOO_MANY_REQUESTS');
 
         RateLimiter::clear('public-report-track|127.0.0.1');
+        RateLimiter::clear('public-report-track|track-code:SVX-REP-AAAAABBBBBCCCC');
     }
 }

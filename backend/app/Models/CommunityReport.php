@@ -29,7 +29,7 @@ class CommunityReport extends Model
 
     public static function generateTrackingCode(): string
     {
-        return 'SVX-REP-' . strtoupper(bin2hex(random_bytes(5)));
+        return 'SVX-REP-' . strtoupper(bin2hex(random_bytes(8)));
     }
 
     protected static function booted(): void
