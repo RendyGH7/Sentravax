@@ -144,7 +144,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
 // ==========================================
 // 4. USER PORTAL & SIAGA PERSONAL (Role: user, admin, intelligence)
 // ==========================================
-Route::prefix('user')->middleware(['auth:sanctum', 'role:user,admin,intelligence'])->group(function () {
+Route::prefix('user')->middleware(['auth:sanctum', 'role:user,admin,intelligence', 'token.ability'])->group(function () {
     Route::get('/ping', function () {
         return response()->json([
             'success' => true,
@@ -198,7 +198,7 @@ Route::prefix('user')->middleware(['auth:sanctum', 'role:user,admin,intelligence
 // ==========================================
 // 5. ADMIN CONSOLE (Strictly Role: admin)
 // ==========================================
-Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin'])->group(function () {
+Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin', 'token.ability'])->group(function () {
     Route::get('/ping', function () {
         return response()->json([
             'success' => true,
@@ -306,7 +306,7 @@ Route::prefix('admin/emergency-contacts')->middleware('auth:sanctum')->group(fun
 // ==========================================
 // 6. GEOSPATIAL INTELLIGENCE CENTER (Strictly Role: intelligence)
 // ==========================================
-Route::prefix('intel')->middleware(['auth:sanctum', 'role:intelligence'])->group(function () {
+Route::prefix('intel')->middleware(['auth:sanctum', 'role:intelligence', 'token.ability'])->group(function () {
     Route::get('/ping', function () {
         return response()->json([
             'success' => true,

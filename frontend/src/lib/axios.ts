@@ -12,6 +12,10 @@ export const getBackendBaseUrl = (): string => {
   if (import.meta.env.DEV) {
     return '';
   }
+  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    // Production hosted behind reverse proxy: use same-origin relative API paths
+    return '';
+  }
   const host = typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
   return `http://${host}:8000`;
 };

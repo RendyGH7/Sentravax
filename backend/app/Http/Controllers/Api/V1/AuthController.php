@@ -177,7 +177,7 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
             'abilities' => ['nullable', 'array', 'min:1'],
-            'abilities.*' => ['string', 'in:read,write,sync,*'],
+            'abilities.*' => ['string', 'in:read,write,sync'],
         ]);
 
         $user = User::where('email', $validated['email'])->first();
@@ -190,8 +190,23 @@ class AuthController extends Controller
             ], Response::HTTP_UNAUTHORIZED);
         }
 
+        $allowedByRole = match ($user->role) {
+            User::ROLE_ADMIN => ['read', 'write', 'sync'],
+            User::ROLE_INTELLIGENCE => ['read', 'write'],
+            default => ['read', 'write'],
+        };
+
+        $abilities = array_values(array_unique($validated['abilities'] ?? ['read']));
+        $disallowed = array_diff($abilities, $allowedByRole);
+        if (! empty($disallowed)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Role akun tidak berwenang meminta ability: ' . implode(', ', $disallowed),
+                'error' => 'FORBIDDEN_TOKEN_ABILITY',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         $deviceName = $validated['device_name'] ?? 'external_client';
-        $abilities = $validated['abilities'] ?? ['*'];
         $expiresAt = now()->addDays(30);
         $token = $user->createToken($deviceName, $abilities, $expiresAt)->plainTextToken;
 

@@ -1,203 +1,202 @@
-# SENTRAVAX — Backend & Database Deployment Guide
+# SENTRAVAX — Production Deployment & Operations Guide
 
-This guide covers the deployment, configuration, database initialization, and operation of the SENTRAVAX backend platform.
-
----
-
-## 1. System Requirements
-
-- **PHP**: 8.2 or higher (8.3 recommended) with extensions: `pdo`, `pdo_pgsql`, `mbstring`, `openssl`, `bcmath`, `curl`, `json`, `gd` (image processing), `exif` (photo privacy & metadata sanitization).
-- **Database**: PostgreSQL 16, 17, or 18 with **PostGIS 3.x** spatial extension installed.
-- **Dependency Manager**: Composer 2.x
-- **Operating System**: Linux (Ubuntu 22.04 / 24.04 LTS), macOS, or Windows Server / Windows 11.
+This guide covers server preparation, domain/TLS setup, build, Nginx reverse proxy, Supervisor workers, cron scheduling, backup/restore, monitoring, and safe rollback for SENTRAVAX.
 
 ---
 
-## 2. PostgreSQL + PostGIS Setup
+## 1. Server & Runtime Requirements
 
-Ensure PostgreSQL has PostGIS installed.
+- **Operating System**: Ubuntu 22.04 / 24.04 LTS (recommended for production hosting).
+- **Web Server**: Nginx 1.24+ with HTTP/2 & TLS 1.2/1.3.
+- **PHP**: 8.2 or 8.3 (with PHP-FPM) and extensions: `pdo`, `pdo_pgsql`, `mbstring`, `openssl`, `bcmath`, `curl`, `json`, `gd`, `exif`, `intl`.
+- **Database**: PostgreSQL 16, 17, or 18 with **PostGIS 3.x** spatial extension.
+- **Frontend Build**: Node.js 20 LTS / 22 LTS + npm (build-time only).
+- **Process Manager**: Supervisor (`supervisord`) + system `cron`.
 
-### 2.1 Database Creation
-Connect to your PostgreSQL server via `psql` or pgAdmin:
+---
+
+## 2. Domain, DNS & TLS Preparation
+
+1. Point your production domain (e.g., `sentravax.example.id`) `A` / `AAAA` DNS record to the server's public IP address.
+2. Wait for DNS propagation before issuing certificates.
+3. Obtain a TLS certificate using Certbot / Let's Encrypt:
+   ```bash
+   sudo certbot certonly --nginx -d sentravax.example.id
+   ```
+4. Ensure automatic certificate renewal (`certbot renew --dry-run`) succeeds.
+
+---
+
+## 3. PostgreSQL + PostGIS Database Setup
+
+Create a dedicated production database (never share with development, demo, or test databases):
 
 ```sql
--- Create database
-CREATE DATABASE sentravax_db WITH OWNER postgres ENCODING 'UTF8';
-
--- Connect to database
-\c sentravax_db
-
--- Enable PostGIS extension
+CREATE DATABASE sentravax_prod WITH OWNER postgres ENCODING 'UTF8';
+\c sentravax_prod
 CREATE EXTENSION IF NOT EXISTS postgis;
-
--- Verify PostGIS installation
 SELECT PostGIS_Version();
 ```
 
-Expected output: `3.x.x USE_GEOS=... USE_PROJ=...`
+---
+
+## 4. Dependency Installation & Build
+
+### 4.1 Backend (`backend/`)
+```bash
+cd /var/www/sentravax/backend
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+php artisan storage:link
+```
+
+### 4.2 Frontend (`frontend/`)
+```bash
+cd /var/www/sentravax/frontend
+npm ci
+npm run build
+```
+This outputs static production assets into `frontend/dist/`.
 
 ---
 
-## 3. Environment Configuration (`.env`)
+## 5. Production Environment Configuration (`backend/.env`)
 
-In the `backend/` directory, copy the example environment file:
-
-```bash
-cp .env.example .env
-php artisan key:generate
-```
-
-Configure the PostgreSQL database connection in `.env`:
+Configure `backend/.env` with real production values (never commit `.env` or put real secrets in documentation):
 
 ```env
 APP_NAME=SENTRAVAX
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=http://localhost:8000
+APP_URL=https://sentravax.example.id
+FRONTEND_URL=https://sentravax.example.id
 
-# PostgreSQL Connection
 DB_CONNECTION=pgsql
 DB_HOST=127.0.0.1
 DB_PORT=5432
-DB_DATABASE=sentravax_db
-DB_USERNAME=postgres
-DB_PASSWORD=your_secure_password
+DB_DATABASE=sentravax_prod
+DB_USERNAME=sentravax_app
+DB_PASSWORD=<STRONG_UNIQUE_PASSWORD>
 
-# Sanctum Stateful Configuration (For Frontend SPA)
-SANCTUM_STATEFUL_DOMAINS=localhost:5173,127.0.0.1:5173
+# Sanctum, Session & Reverse Proxy Security
+SANCTUM_STATEFUL_DOMAINS=sentravax.example.id
+CORS_ALLOWED_ORIGINS=https://sentravax.example.id
+TRUSTED_PROXIES=127.0.0.1
 SESSION_DRIVER=database
-SESSION_DOMAIN=localhost
-CORS_ALLOWED_ORIGINS=http://localhost:5173
+SESSION_LIFETIME=120
+SESSION_ENCRYPT=true
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=lax
 
-# Cache & Queue (Local database driver, zero external Redis requirement)
+# Cache & Queue
 CACHE_STORE=database
 QUEUE_CONNECTION=database
+
+# Optional explicit pg_dump path for sentravax:backup
+PG_DUMP_PATH=/usr/bin/pg_dump
 ```
+
+Then run safe additive migrations and cache configuration:
+```bash
+cd /var/www/sentravax/backend
+php artisan migrate --force
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+> **IMPORTANT**: Never run `php artisan migrate:fresh` or `db:ensure-baseline` in production.
 
 ---
 
-## 4. Database Migrations & Seeding
+## 6. Nginx & HTTPS Configuration
 
-SENTRAVAX employs strict additive, idempotent migrations to protect existing records.
-
-```bash
-# Run migrations (Do NOT run migrate:fresh or migrate:refresh!)
-php artisan migrate
-
-# Seed master database (Safe and idempotent; can be run repeatedly without duplicating records)
-php artisan db:seed --class=SentravaxMasterSeeder
-```
-
-### Seeded Development Credentials
-- **Administrator Console**: `admin@sentravax.go.id` / `Sentravax2026!`
-- **Intelligence Center**: `intelligence@sentravax.go.id` / `Sentravax2026!`
-- **User Portal (Citizen)**: `user@sentravax.id` / `Sentravax2026!`
-
----
-
-## 5. Running the Backend Server
-
-### Development Server
-```bash
-php artisan serve --host=127.0.0.1 --port=8000
-```
-
-### Storage Symlink
-To serve community-uploaded report photos:
-```bash
-php artisan storage:link
-```
+1. Copy the template from [deploy/nginx/sentravax.conf](../../deploy/nginx/sentravax.conf) to `/etc/nginx/sites-available/sentravax.conf`.
+2. Replace `example.sentravax.id` and TLS certificate paths with your real domain.
+3. Verify the Nginx config enforces:
+   - HTTP → HTTPS `301` redirect.
+   - SPA fallback (`try_files $uri $uri/ /index.html;`) so refreshing any React route works.
+   - Reverse proxy for `/api`, `/sanctum`, `/up`, and `/storage` to Laravel `public/index.php`.
+   - Denial of `.env`, `.git`, `storage/logs`, `storage/app/backups`, and `vendor/`.
+   - `client_max_body_size 10M;` and security headers (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and CSP).
+4. Enable and reload Nginx:
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/sentravax.conf /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
 
 ---
 
-## 6. Scheduled Telemetry & Queue Workers
+## 7. Queue Worker (Supervisor) & Scheduler (Cron)
 
-SENTRAVAX includes automated external data synchronization tasks for BMKG, CAP Inbound, and multi-hazard telemetry.
+### 7.1 Supervisor Worker
+1. Copy [deploy/supervisor/sentravax-worker.conf](../../deploy/supervisor/sentravax-worker.conf) to `/etc/supervisor/conf.d/sentravax-worker.conf`.
+2. Create log directory: `sudo mkdir -p /var/log/sentravax && sudo chown www-data:www-data /var/log/sentravax`.
+3. Start workers:
+   ```bash
+   sudo supervisorctl reread
+   sudo supervisorctl update
+   sudo supervisorctl start sentravax-worker:*
+   ```
 
-### 6.1 Running Persistent Queue Worker
-In production, use `systemd` or `supervisor` to ensure persistent worker execution:
-```ini
-[program:sentravax-worker]
-process_name=%(program_name)s_%(process_num)02d
-command=php /path-to-sentravax/backend/artisan queue:work --sleep=3 --tries=3 --max-time=3600
-autostart=true
-autorestart=true
-user=www-data
-numprocs=2
-redirect_stderr=true
-stdout_logfile=/var/log/sentravax-worker.log
-```
+### 7.2 Cron Scheduler & Daily Backups
+Install entries from [deploy/cron/sentravax-scheduler](../../deploy/cron/sentravax-scheduler) into `www-data` crontab:
+- `* * * * * cd /var/www/sentravax/backend && php artisan schedule:run >> /dev/null 2>&1`
+- `0 2 * * * cd /var/www/sentravax/backend && php artisan sentravax:backup >> /var/log/sentravax/backup.log 2>&1`
+- `0 3 * * * find /var/www/sentravax/backend/storage/app/backups -name "sentravax_backup_*.sql" -mtime +14 -delete`
 
-Or run via command line for staging:
+Verify registered schedules:
 ```bash
-php artisan queue:work --tries=3 --timeout=60
+php artisan schedule:list
 ```
-
-### 6.2 Running Laravel Task Scheduler
-Add the scheduler to crontab:
-```bash
-* * * * * cd /path-to-sentravax/backend && php artisan schedule:run >> /dev/null 2>&1
-```
-
-Or run the scheduler worker in a background daemon process:
-```bash
-php artisan schedule:work
-```
-
-### 6.3 Registered Automated Synchronization Schedules
-SENTRAVAX automatically manages multi-hazard feed freshness through configured schedule definitions:
-| Schedule Name | Command | Frequency | Protection | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `sentravax-sync-cap` | `sentravax:sync-cap` | **Every 5 minutes** (`*/5 * * * *`) | `withoutOverlapping(10)`, `ShouldBeUnique` | Polling and ingesting BMKG CAP alert warnings. |
-| `sentravax-sync-inatews` | `sentravax:sync-inatews` | **Every 15 minutes** (`*/15 * * * *`) | `withoutOverlapping(10)`, `ShouldBeUnique` | Polling BMKG InaTEWS rapid earthquake telemetry. |
-| `sentravax-sync-sources` | `sentravax:sync-sources` | **Every 30 minutes** (`*/30 * * * *`) | `withoutOverlapping(15)` | Periodic multi-hazard satellite and telemetry sync. |
-| `sentravax-prune-failed-jobs` | `queue:prune-failed --hours=168` | Daily at 00:00 | Database cleanup | Pruning failed queue jobs older than 7 days. |
-
-Each queued task uses `SyncDataSourceJob` which implements `ShouldBeUnique` locking per `data_source_id` to guarantee that concurrent duplicates are never scheduled or processed simultaneously.
+Note: External sync feeds only execute for sources marked `status = active`. Keep unconfigured feeds `pending` until valid endpoints/credentials are verified.
 
 ---
 
-## 7. Database Backup, Health Check & Rollback Procedures
+## 8. Database Backup & Restore Procedures
 
-### 7.1 Database Backup
-Execute the automated backup command:
+### 8.1 Automated & Manual Backup
 ```bash
+cd /var/www/sentravax/backend
 php artisan sentravax:backup
 ```
-Manual PostgreSQL dump:
-```bash
-pg_dump -h 127.0.0.1 -p 5432 -U postgres -F c -b -v -f "/path/to/backup.sql" sentravax_db
-```
+Output is written to `storage/app/backups/sentravax_backup_YYYY_MM_DD_HHMMSS.sql`.
 
-### 7.2 Database Restore / Disaster Recovery
-To restore from backup:
+### 8.2 Restore to Clean Database
 ```bash
-pg_restore -h 127.0.0.1 -p 5432 -U postgres -d sentravax_db -v "/path/to/backup.sql"
+psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE sentravax_restore;"
+psql -h 127.0.0.1 -U postgres -d sentravax_restore -v ON_ERROR_STOP=1 -f /path/to/sentravax_backup_YYYY_MM_DD_HHMMSS.sql
 ```
-
-### 7.3 Health Check Monitoring
-Verify system status via REST endpoint:
-```bash
-curl -s http://127.0.0.1:8000/api/v1/health
-```
-Monitors PostGIS spatial engine, database connection, storage writability, queue status, and latest telemetry sync run.
-
-### 7.4 Safe Deployment Rollback
-In case of critical regression:
-1. Revert Git tag/commit to previous stable commit.
-2. Clear and rebuild cache: `php artisan config:cache && php artisan route:cache && php artisan view:cache`
-3. Restart workers: `php artisan queue:restart`
-4. If database rollback needed, restore backup before applying any destructive command. Do not use `migrate:fresh` in production.
+Verify PostGIS, table count (`39`), migrations (`26`), and critical row counts before switching traffic.
 
 ---
 
-## 8. Running Automated Tests
+## 9. Monitoring, Logs, Restart & Troubleshooting
 
-Verify 100% test passing rate across all domain modules:
+- **Health Endpoint**: `curl -s https://sentravax.example.id/api/v1/health` (checks DB, PostGIS, storage writability, queue, latest sync).
+- **Application Logs**: `backend/storage/logs/laravel.log` (configure `LOG_CHANNEL=daily` and `LOG_DAILY_DAYS=14` in `.env` for log rotation).
+- **Worker Logs**: `/var/log/sentravax/worker.log`.
+- **Service Restart**:
+  ```bash
+  sudo systemctl reload php8.3-fpm nginx
+  cd /var/www/sentravax/backend && php artisan queue:restart
+  ```
+- **Common Troubleshooting**:
+  - *`419 CSRF token mismatch`*: Verify `SANCTUM_STATEFUL_DOMAINS`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_PROXIES`, and `SESSION_SECURE_COOKIE=true` (requires HTTPS).
+  - *`geometry` type error on migrate*: Run `CREATE EXTENSION IF NOT EXISTS postgis;` on the target database before `php artisan migrate --force`.
 
-```bash
-php artisan test
-```
+---
 
-Expected result: `Tests: 242 passed, Assertions: 2234+, Status: 100% Success`.
+## 10. Safe Application Update & Rollback
 
+### Update
+1. Take a pre-deploy backup: `php artisan sentravax:backup`.
+2. Pull verified release tag/commit and rebuild frontend (`npm ci && npm run build`) and backend (`composer install --no-dev --optimize-autoloader`).
+3. Run additive migrations: `php artisan migrate --force`.
+4. Rebuild caches & restart workers: `php artisan optimize && php artisan queue:restart`.
+
+### Rollback
+1. Check out previous stable release tag and rebuild `frontend/dist` + `composer install --no-dev`.
+2. Clear and re-cache: `php artisan optimize:clear && php artisan optimize`.
+3. Restart PHP-FPM, Nginx, and `php artisan queue:restart`.
+4. If database rollback is required, restore from the pre-deploy `.sql` backup into a clean DB rather than running destructive migrations.

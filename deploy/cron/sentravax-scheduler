@@ -1,0 +1,6 @@
+# SENTRAVAX Laravel Scheduler & Daily Database Backup
+# Install into crontab for www-data or deploy user: crontab -u www-data -e
+
+* * * * * cd /var/www/sentravax/backend && php artisan schedule:run >> /dev/null 2>&1
+0 2 * * * cd /var/www/sentravax/backend && php artisan sentravax:backup >> /var/log/sentravax/backup.log 2>&1
+0 3 * * * find /var/www/sentravax/backend/storage/app/backups -name "sentravax_backup_*.sql" -mtime +14 -delete

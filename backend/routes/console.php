@@ -8,6 +8,11 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('db:baseline', function () {
+    if (app()->environment('production')) {
+        $this->error('Perintah db:baseline dinonaktifkan pada environment production.');
+        return 1;
+    }
+
     $this->line(json_encode([
         'community_reports' => \App\Models\CommunityReport::pluck('id')->all(),
         'ai_insights' => \App\Models\AiInsight::pluck('id')->all(),
@@ -207,6 +212,7 @@ Artisan::command('sentravax:backup', function () {
     $pgDump = env('PG_DUMP_PATH');
     if (!$pgDump) {
         $commonPaths = [
+            'C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe',
             'C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe',
             'C:\\Program Files\\PostgreSQL\\16\\bin\\pg_dump.exe',
             'C:\\Program Files\\PostgreSQL\\15\\bin\\pg_dump.exe',
@@ -240,7 +246,7 @@ Artisan::command('sentravax:backup', function () {
         }
     }
 
-    $this->warn("pg_dump binary not found in standard system path. Standard command syntax:");
-    $this->line(sprintf('pg_dump -h %s -p %s -U %s -F c -b -v -f "%s" %s', $dbHost, $dbPort, $dbUser, $filepath, $dbName));
-    return 0;
+    $this->error('pg_dump binary not found or backup failed.');
+    $this->line(sprintf('Expected syntax: pg_dump -h %s -p %s -U %s -F p -b -v -f "%s" %s', $dbHost, $dbPort, $dbUser, $filepath, $dbName));
+    return 1;
 })->purpose('Execute or prepare a database backup');

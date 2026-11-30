@@ -64,7 +64,7 @@ class Phase80ProductionHardeningTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_machine_token_rejects_invalid_abilities(): void
+    public function test_machine_token_rejects_invalid_and_wildcard_abilities(): void
     {
         User::create([
             'name' => 'Machine Client',
@@ -74,11 +74,34 @@ class Phase80ProductionHardeningTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
+        // Reject arbitrary invalid ability
         $this->postJson('/api/v1/auth/token', [
             'email' => 'machine2@sentravax.id',
             'password' => 'SecretPass123!',
             'abilities' => ['superadmin:drop_db'],
         ])->assertStatus(422);
+
+        // Reject wildcard '*' ability
+        $this->postJson('/api/v1/auth/token', [
+            'email' => 'machine2@sentravax.id',
+            'password' => 'SecretPass123!',
+            'abilities' => ['*'],
+        ])->assertStatus(422);
+
+        // Reject 'sync' ability for non-admin role
+        $this->postJson('/api/v1/auth/token', [
+            'email' => 'machine2@sentravax.id',
+            'password' => 'SecretPass123!',
+            'abilities' => ['sync'],
+        ])->assertForbidden()
+          ->assertJsonPath('error', 'FORBIDDEN_TOKEN_ABILITY');
+
+        // Default omitted abilities falls back to least-privilege ['read']
+        $this->postJson('/api/v1/auth/token', [
+            'email' => 'machine2@sentravax.id',
+            'password' => 'SecretPass123!',
+        ])->assertOk()
+          ->assertJsonPath('data.abilities', ['read']);
     }
 
     public function test_cors_config_parses_cors_allowed_origins_env(): void
@@ -101,5 +124,78 @@ class Phase80ProductionHardeningTest extends TestCase
 
         $this->artisan('db:ensure-baseline')
             ->assertExitCode(1);
+
+        $this->artisan('db:baseline')
+            ->assertExitCode(1);
+    }
+
+    public function test_read_only_machine_token_cannot_perform_write_or_sync(): void
+    {
+        User::create([
+            'name' => 'Admin Token Client',
+            'email' => 'admin_tok@sentravax.go.id',
+            'password' => Hash::make('SecretPass123!'),
+            'role' => User::ROLE_ADMIN,
+            'email_verified_at' => now(),
+        ]);
+
+        $issue = $this->postJson('/api/v1/auth/token', [
+            'email' => 'admin_tok@sentravax.go.id',
+            'password' => 'SecretPass123!',
+            'abilities' => ['read'],
+        ])->assertOk();
+
+        $token = $issue->json('data.token');
+
+        // Read allowed
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/user/reports')
+            ->assertOk();
+
+        // Write blocked (403 INSUFFICIENT_TOKEN_ABILITY)
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/user/reports', [])
+            ->assertForbidden()
+            ->assertJsonPath('error', 'INSUFFICIENT_TOKEN_ABILITY');
+
+        // Sync blocked (403 INSUFFICIENT_TOKEN_ABILITY)
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/admin/data-sources/1/sync')
+            ->assertForbidden()
+            ->assertJsonPath('error', 'INSUFFICIENT_TOKEN_ABILITY');
+    }
+
+    public function test_unauthorized_machine_token_issuance_returns_401(): void
+    {
+        $this->postJson('/api/v1/auth/token', [
+            'email' => 'nonexistent@sentravax.id',
+            'password' => 'WrongPass!',
+        ])->assertUnauthorized()
+          ->assertJsonPath('error', 'INVALID_CREDENTIALS');
+    }
+
+    public function test_cors_allows_configured_origin_and_rejects_untrusted_origin(): void
+    {
+        // Allowed preflight
+        $allowed = $this->withHeaders([
+            'Origin' => 'http://localhost:5173',
+            'Access-Control-Request-Method' => 'GET',
+        ])->options('/api/v1/public/overview');
+        $allowed->assertHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
+        $allowed->assertHeader('Access-Control-Allow-Credentials', 'true');
+
+        // Rejected untrusted origin
+        $rejected = $this->withHeaders([
+            'Origin' => 'https://evil-attacker.example',
+        ])->getJson('/api/v1/public/overview');
+        $this->assertNull($rejected->headers->get('Access-Control-Allow-Origin'));
+    }
+
+    public function test_web_responses_also_include_security_headers(): void
+    {
+        $response = $this->get('/up');
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('X-Frame-Options', 'DENY');
+        $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
 }
