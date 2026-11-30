@@ -4,6 +4,7 @@ import './map.css';
 import { cn } from '../../lib/utils';
 import { publicService } from '../../services/public-service';
 import { getApiErrorMessage } from '../../lib/api-error';
+import { isRequestCanceled } from '../../hooks/useLatestRequest';
 import type { GeoJsonPointFeature, GeoJsonFeatureCollection, HazardTypeItem } from '../../types/disaster';
 import type { DataFreshnessStatus } from '../ui/Badge';
 import { Button, type UITheme } from '../ui/Button';
@@ -113,24 +114,26 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
   // 1. DATA FETCHING (REAL BACKEND API INTEGRATION)
   // =========================================================================
   useEffect(() => {
-    let isMounted = true;
+    let active = true;
+    const controller = new AbortController();
 
-    const loadData = async () => {
+    const loadData = async (attempt = 1): Promise<void> => {
+      let willRetry = false;
       try {
         // Parallel fetch for map features, overview provenance, hazard types, and shelters
         const [featuresRes, overviewRes, hazardTypesRes, sheltersRes] = await Promise.allSettled([
-          publicService.getMapFeatures(),
+          publicService.getMapFeatures(controller.signal),
           publicService.getOverview(),
-          publicService.getHazardTypes(),
+          publicService.getHazardTypes(controller.signal),
           publicService.getShelters({
             verification_status: 'all',
             lat: selectedLocation?.latitude,
             lon: selectedLocation?.longitude,
             per_page: 100,
-          }),
+          }, controller.signal),
         ]);
 
-        if (!isMounted) return;
+        if (!active) return;
 
         // 1. Process Map Features
         if (featuresRes.status === 'fulfilled') {
@@ -154,6 +157,7 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
           setFeatures(validFeatures);
           setError(null);
         } else {
+          if (isRequestCanceled(featuresRes.reason)) return;
           throw featuresRes.reason;
         }
 
@@ -183,22 +187,36 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
         if (sheltersRes.status === 'fulfilled') {
           setShelters(sheltersRes.value.data || []);
         }
-      } catch (err) {
-        if (!isMounted) return;
+      } catch (err: any) {
+        if (!active || isRequestCanceled(err)) return;
+        // Retry once on transient network drop (e.g. concurrent dev-server socket reset)
+        if (attempt === 1 && !err?.response) {
+          willRetry = true;
+          await new Promise((r) => setTimeout(r, 400));
+          if (active) {
+            return loadData(2);
+          }
+          return;
+        }
         const msg = getApiErrorMessage(err);
         setError(msg || 'Gagal mengambil data telemetri peta kebencanaan.');
         setDataStatus('UNAVAILABLE');
       } finally {
-        if (isMounted) {
+        if (active && !willRetry) {
           setIsLoading(false);
         }
       }
     };
 
-    loadData();
+    queueMicrotask(() => {
+      if (active) {
+        void loadData();
+      }
+    });
 
     return () => {
-      isMounted = false;
+      active = false;
+      controller.abort();
     };
   }, [reloadCounter, selectedLocation?.latitude, selectedLocation?.longitude]);
 
