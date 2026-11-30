@@ -348,4 +348,19 @@ class AuthApiTest extends TestCase
                 'success' => true,
             ]);
     }
+
+    /**
+     * Test GET /auth/me uses the general API limiter (not the strict 15/min login throttle).
+     */
+    public function test_auth_me_is_not_throttled_by_login_rate_limiter(): void
+    {
+        $user = User::where('email', 'user@sentravax.id')->firstOrFail();
+        Sanctum::actingAs($user);
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->withHeader('X-Test-Rate-Limit', '1')
+                ->getJson('/api/v1/auth/me')
+                ->assertStatus(200);
+        }
+    }
 }

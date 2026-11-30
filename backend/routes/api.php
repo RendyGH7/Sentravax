@@ -87,14 +87,16 @@ Route::get('/health', function () {
 // ==========================================
 // 2. AUTHENTICATION (Laravel Sanctum)
 // ==========================================
-Route::prefix('auth')->middleware(['throttle:auth'])->group(function () {
-    Route::post('/login', [AuthController::class, 'login'])->name('api.auth.login');
-    Route::post('/register', [AuthController::class, 'register'])->name('api.auth.register');
-    Route::post('/token', [AuthController::class, 'issueToken'])->name('api.auth.token');
-    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('api.auth.forgot-password');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('api.auth.reset-password');
+Route::prefix('auth')->group(function () {
+    Route::middleware(['throttle:auth'])->group(function () {
+        Route::post('/login', [AuthController::class, 'login'])->name('api.auth.login');
+        Route::post('/register', [AuthController::class, 'register'])->name('api.auth.register');
+        Route::post('/token', [AuthController::class, 'issueToken'])->name('api.auth.token');
+        Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('api.auth.forgot-password');
+        Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('api.auth.reset-password');
+    });
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])->name('api.auth.me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
     });
