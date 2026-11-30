@@ -482,7 +482,7 @@ export const UserNotificationsPage: React.FC = () => {
                     {/* Badge Row */}
                     <div className="flex flex-wrap items-center gap-2">
                       {isUnread && (
-                        <span className="w-2 h-2 rounded-full bg-[#F43F5E] animate-pulse" title="Belum dibaca"></span>
+                        <span className="w-1 h-2.5 rounded-[1px] bg-[#F43F5E]" title="Belum dibaca"></span>
                       )}
                       {getCategoryBadge(item.category)}
                       {getUrgencyBadge(item.urgency)}

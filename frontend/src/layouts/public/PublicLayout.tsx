@@ -94,7 +94,6 @@ export const PublicLayout: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
 
   const isHomeActive = location.pathname === PATHS.PUBLIC.HOME;
-  const isMapActive = location.pathname.startsWith(PATHS.PUBLIC.MAP);
   const isPantauanActive =
     location.pathname.startsWith(PATHS.PUBLIC.DISASTERS) ||
     location.pathname.startsWith(PATHS.PUBLIC.WARNINGS);
@@ -103,7 +102,6 @@ export const PublicLayout: React.FC = () => {
 
   const navLinks = [
     { label: 'Beranda', to: PATHS.PUBLIC.HOME, active: isHomeActive },
-    { label: 'Peta Risiko', to: PATHS.PUBLIC.MAP, active: isMapActive },
     { label: 'Pantauan Bencana', to: PATHS.PUBLIC.DISASTERS, active: isPantauanActive },
     { label: 'Siaga 72 Jam', to: PATHS.PUBLIC.PREPAREDNESS, active: isSiagaActive },
     { label: 'Direktori Shelter', to: PATHS.PUBLIC.SHELTERS, active: isShelterActive },
@@ -328,7 +326,7 @@ export const PublicLayout: React.FC = () => {
                   }`}
                 >
                   <span>{item.label}</span>
-                  {item.active && <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />}
+                  {item.active && <span className="w-1 h-3 rounded-[1px] bg-rose-400" />}
                 </Link>
               ))}
             </div>
@@ -511,7 +509,6 @@ export const PublicLayout: React.FC = () => {
             <h4 className="text-white font-bold mb-3 text-xs uppercase tracking-wider">Akses Publik</h4>
             <ul className="space-y-2">
               <li><Link to={PATHS.PUBLIC.HOME} className="hover:text-rose-400 transition-colors">Beranda Utama</Link></li>
-              <li><Link to={PATHS.PUBLIC.MAP} className="hover:text-rose-400 transition-colors">Peta Risiko Interaktif</Link></li>
               <li><Link to={PATHS.PUBLIC.DISASTERS} className="hover:text-rose-400 transition-colors">Katalog Bencana Terkini</Link></li>
               <li><Link to={PATHS.PUBLIC.WARNINGS} className="hover:text-rose-400 transition-colors">Peringatan Dini Resmi</Link></li>
               <li><Link to={PATHS.PUBLIC.PREPAREDNESS} className="hover:text-rose-400 transition-colors">Panduan Tanggap Darurat</Link></li>

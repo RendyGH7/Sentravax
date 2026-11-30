@@ -39,7 +39,6 @@ import type {
 } from '../../types/disaster';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { DisasterMap } from '../../components/map/DisasterMap';
-import { DataTrustGroup } from '../../components/shared/DataTrustBadges';
 
 // Safe date formatter for Indonesian locale (WIB)
 function formatEventDate(dateStr?: string): string {
@@ -692,6 +691,16 @@ export const PublicDisastersPage: React.FC = () => {
                 const isSelected = selectedEventId === ev.id;
                 const isLive = ev.provenance_status === 'LIVE';
 
+                const severityAccent =
+                  ev.severity === 'high' || ev.severity === 'severe' || ev.severity === 'extreme'
+                    ? 'border-l-rose-500'
+                    : ev.severity === 'medium' || ev.severity === 'moderate'
+                    ? 'border-l-amber-500'
+                    : 'border-l-neutral-600';
+
+                const connectivity = ev.connectivity_state || (isLive ? 'LIVE' : 'STATIC');
+                const sourceLabel = ev.source_name || ev.provider_name || 'Sumber Terkurasi';
+
                 return (
                   <motion.article
                     key={ev.id}
@@ -699,102 +708,83 @@ export const PublicDisastersPage: React.FC = () => {
                       if (el) cardRefs.current.set(ev.id, el as HTMLDivElement);
                       else cardRefs.current.delete(ev.id);
                     }}
-                    initial={{ opacity: 0, y: 24 }}
+                    initial={{ opacity: 0, y: 18 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1], delay: (idx % 3) * 0.07 }}
-                    whileHover={{ y: -4, transition: { duration: 0.2 } }}
-                    className={`bg-[#121614] rounded-2xl border transition-colors duration-200 p-5 flex flex-col justify-between shadow-xs ${
+                    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: (idx % 3) * 0.05 }}
+                    whileHover={{ y: -4, transition: { duration: 0.18 } }}
+                    className={`group bg-[#121614] rounded-2xl border border-l-[3px] ${severityAccent} transition-all duration-200 p-5 flex flex-col justify-between shadow-[0_12px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-[0_20px_40px_-14px_rgba(190,18,60,0.20)] ${
                       isSelected
                         ? 'border-rose-500 ring-2 ring-rose-500/20'
                         : 'border-neutral-800 hover:border-rose-500/40'
                     }`}
                   >
                     <div className="space-y-3">
-                      {/* Top Badges Row */}
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        {/* Hazard Category Badge */}
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-900 text-rose-300 text-xs font-bold border border-neutral-700">
-                          {renderHazardIcon(ev.hazard_type?.slug, 'w-3.5 h-3.5 text-rose-400')}
-                          <span>{ev.hazard_type?.name || 'Kejadian Bencana'}</span>
+                      {/* Clean Header: Hazard Type + Single Severity/Status Pill */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 min-w-0 text-[11px] font-bold uppercase tracking-wider text-rose-400">
+                          {renderHazardIcon(ev.hazard_type?.slug, 'w-3.5 h-3.5 shrink-0')}
+                          <span className="truncate">{ev.hazard_type?.name || 'Bencana'}</span>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
-                          {/* Status Badge */}
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${stat.badgeClass}`}>
-                            {stat.label}
-                          </span>
-
-                          {/* Severity Level Badge */}
-                          <div
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border ${sev.badgeClass}`}
-                          >
-                            <span className={`w-1 h-2.5 rounded-[1px] ${sev.dotClass}`} aria-hidden="true" />
-                            <span>{sev.label}</span>
-                          </div>
-                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border shrink-0 ${sev.badgeClass}`}
+                        >
+                          <span className={`w-1 h-2.5 rounded-[1px] ${sev.dotClass}`} aria-hidden="true" />
+                          <span>{stat.label} · {sev.label}</span>
+                        </span>
                       </div>
 
-                      {/* Title */}
-                      <h3 className="font-bold text-sm sm:text-base text-white line-clamp-2 leading-snug">
-                        <Link
-                          to={`/disasters/${ev.id}`}
-                          className="hover:text-rose-300 transition-colors focus:outline-none focus:underline"
-                        >
-                          {ev.title}
-                        </Link>
-                      </h3>
+                      {/* Title & Single-Line Summary */}
+                      <div className="space-y-1">
+                        <h3 className="font-bold text-[15px] text-white line-clamp-2 leading-snug">
+                          <Link
+                            to={`/disasters/${ev.id}`}
+                            className="hover:text-rose-300 transition-colors focus:outline-none focus:underline"
+                          >
+                            {ev.title}
+                          </Link>
+                        </h3>
+                        {ev.description && (
+                          <p className="text-xs text-neutral-400 line-clamp-1 leading-relaxed">
+                            {ev.description}
+                          </p>
+                        )}
+                      </div>
 
-                      {/* Description Snippet */}
-                      {ev.description && (
-                        <p className="text-xs text-neutral-300 line-clamp-2 leading-relaxed font-normal">
-                          {ev.description}
-                        </p>
-                      )}
-
-                      {/* Metadata Chips Grid */}
-                      <div className="pt-2 border-t border-neutral-800 space-y-1.5 text-xs text-neutral-400">
-                        {/* Time */}
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                          <span className="truncate">{formatEventDate(ev.occurred_at)}</span>
-                        </div>
-
-                        {/* Location */}
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-3.5 h-3.5 text-rose-500/80 shrink-0" />
-                          <span className="truncate text-neutral-300">
-                            {ev.region?.name || 'Wilayah Nasional'}
+                      {/* Compact Metadata Strip */}
+                      <div className="pt-2.5 border-t border-neutral-800/80 space-y-1.5 text-xs text-neutral-400">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 min-w-0 text-neutral-300">
+                            <MapPin className="w-3.5 h-3.5 text-rose-500/80 shrink-0" />
+                            <span className="truncate">{ev.region?.name || 'Wilayah Nasional'}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-neutral-400">
+                            <Calendar className="w-3 h-3 text-neutral-500" />
+                            <span>{formatEventDate(ev.occurred_at)}</span>
                           </span>
                         </div>
 
-                        {/* Provenance & Source */}
-                        <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
-                          <span className="text-neutral-400 truncate max-w-[150px]">
-                            {ev.source_name || ev.provider_name || 'Sumber data tidak tercatat'}
+                        {/* Compact Single-Line Provenance */}
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-neutral-500 truncate">{sourceLabel}</span>
+                          <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300 shrink-0">
+                            {ev.is_simulated ? 'SIMULASI' : `${connectivity}${ev.freshness_state === 'STALE' ? ' · STALE' : ''}`}
                           </span>
-
-                          <DataTrustGroup
-                            connectivity={ev.connectivity_state || (isLive ? 'LIVE' : 'STATIC')}
-                            provenance={ev.provenance_type || (ev.is_simulated ? 'SIMULATED' : 'OFFICIAL')}
-                            freshness={ev.freshness_state}
-                            isSimulated={ev.is_simulated}
-                            size="xs"
-                          />
                         </div>
                       </div>
                     </div>
 
                     {/* Card Footer Actions */}
-                    <div className="mt-4 pt-3 border-t border-neutral-800 flex items-center justify-between gap-2">
+                    <div className="mt-4 pt-3 border-t border-neutral-800/80 flex items-center justify-between gap-2">
                       {ev.coordinates?.latitude && ev.coordinates?.longitude ? (
                         <button
                           type="button"
                           onClick={() => handleFocusOnMap(ev.id)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-white transition-colors"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer"
                         >
                           <Compass className="w-3.5 h-3.5 text-rose-400" />
-                          <span>Pusatkan di Peta</span>
+                          <span>Pusatkan Peta</span>
                         </button>
                       ) : (
                         <span className="text-[11px] text-neutral-500">Koordinat Umum</span>
@@ -802,9 +792,9 @@ export const PublicDisastersPage: React.FC = () => {
 
                       <Link
                         to={`/disasters/${ev.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold transition-colors"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold transition-colors cursor-pointer"
                       >
-                        <span>Detail Kejadian</span>
+                        <span>Detail</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>

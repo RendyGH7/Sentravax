@@ -851,10 +851,10 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
               <Link
-                to={PATHS.PUBLIC.MAP}
+                to={PATHS.PUBLIC.DISASTERS}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 hover:text-white text-xs font-bold transition-colors cursor-pointer"
               >
-                <span>Buka Peta Layar Penuh</span>
+                <span>Pantau Bencana &amp; Peta</span>
                 <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
               </Link>
             </motion.div>

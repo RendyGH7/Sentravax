@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from '../../components/shared/ProtectedRoute';
 import { PATHS } from './paths';
 
@@ -10,7 +10,6 @@ import { IntelligenceLayout } from '../../layouts/intelligence/IntelligenceLayou
 
 // Public Pages
 import { HomePage } from '../../pages/public/HomePage';
-import { PublicMapPage } from '../../pages/public/PublicMapPage';
 import { PublicDisastersPage } from '../../pages/public/PublicDisastersPage';
 import { PublicDisasterDetailPage } from '../../pages/public/PublicDisasterDetailPage';
 import { PublicWarningsPage } from '../../pages/public/PublicWarningsPage';
@@ -101,7 +100,7 @@ export const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'map', element: <PublicMapPage /> },
+      { path: 'map', element: <Navigate to={PATHS.PUBLIC.DISASTERS} replace /> },
       { path: 'disasters', element: <PublicDisastersPage /> },
       { path: 'disasters/:id', element: <PublicDisasterDetailPage /> },
       { path: 'warnings', element: <PublicWarningsPage /> },
