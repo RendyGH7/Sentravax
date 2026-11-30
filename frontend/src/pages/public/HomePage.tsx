@@ -7,13 +7,8 @@ import { publicService } from '../../services/public-service';
 import { AnimatedCounter } from '../../components/shared/AnimatedCounter';
 import { ScrollWordTitle } from '../../components/shared/ScrollWordTitle';
 import { EmergencyHotlineStrip } from '../../components/shared/EmergencyHotlineStrip';
-import type {
-  PublicOverviewData,
-  HazardEventItem,
-  AlertItem
-} from '../../types/disaster';
 import type { RegionItem, LocationCheckResult } from '../../types';
-import type { ShelterItem } from '../../types/shelter';
+import type { HazardEventItem, PublicOverviewData } from '../../types/disaster';
 import {
   Shield,
   Map,
@@ -32,7 +27,6 @@ import {
   Send,
   MapPin,
   ShieldCheck,
-  Radio,
   X,
   Copy,
   Check,
@@ -387,14 +381,9 @@ const RESCUE_GALLERY_STORIES: RescueStory[] = [
 
 export const HomePage: React.FC = () => {
   const { theme } = useTheme();
-  // Telemetry & Overview state
+  const [recentEvents, setRecentEvents] = useState<HazardEventItem[]>([]);
+  const [eventsLoading, setEventsLoading] = useState<boolean>(true);
   const [overview, setOverview] = useState<PublicOverviewData | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState<boolean>(true);
-  const [events, setEvents] = useState<HazardEventItem[]>([]);
-  const [alerts, setAlerts] = useState<AlertItem[]>([]);
-  const [shelters, setShelters] = useState<ShelterItem[]>([]);
-  const [sheltersLoading, setSheltersLoading] = useState<boolean>(true);
-  const [sheltersError, setSheltersError] = useState<string | null>(null);
 
   // Core Feature 1: Location Risk Checker state
   const [regions, setRegions] = useState<RegionItem[]>([]);
@@ -530,67 +519,23 @@ export const HomePage: React.FC = () => {
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Fetch initial telemetry
-  const fetchOverview = useCallback(async () => {
-    setOverviewLoading(true);
-    try {
-      const data = await publicService.getOverview();
-      setOverview(data);
-    } catch {
-      // Graceful fallback
-    } finally {
-      setOverviewLoading(false);
-    }
-  }, []);
-
-  const fetchEvents = useCallback(async () => {
-    try {
-      const res = await publicService.getEvents({ per_page: 6 });
-      setEvents(res.data || []);
-    } catch {
-      // Graceful fallback
-    }
-  }, []);
-
-  const fetchAlerts = useCallback(async () => {
-    try {
-      const res = await publicService.getAlerts({ per_page: 6 });
-      setAlerts(res.data || []);
-    } catch {
-      // Graceful fallback
-    }
-  }, []);
-
-  const fetchShelters = useCallback(async () => {
-    setSheltersLoading(true);
-    setSheltersError(null);
-    try {
-      const res = await publicService.getShelters({ per_page: 12 });
-      setShelters(res.data || []);
-    } catch {
-      setShelters([]);
-      setSheltersError('Gagal memuat data shelter');
-    } finally {
-      setSheltersLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      void fetchOverview();
-      void fetchEvents();
-      void fetchAlerts();
-      void fetchShelters();
-      publicService.getRegions().then((r) => {
-        if (active) setRegions(r);
-      }).catch(() => {});
+    publicService.getRegions().then((r) => {
+      if (active) setRegions(r);
+    }).catch(() => {});
+    publicService.getOverview().then((data) => {
+      if (active) setOverview(data);
+    }).catch(() => {});
+    publicService.getEvents({ per_page: 4 }).then((res) => {
+      if (active) setRecentEvents(res.data || []);
+    }).catch(() => {}).finally(() => {
+      if (active) setEventsLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [fetchOverview, fetchEvents, fetchAlerts, fetchShelters]);
+  }, []);
 
   // GPS Risk Check
   const handleGpsCheck = () => {
@@ -646,8 +591,6 @@ export const HomePage: React.FC = () => {
     e.preventDefault();
     toast.info('Pengiriman formulir pesan online belum tersedia. Gunakan kanal email/WhatsApp resmi atau halaman Lapor Bencana untuk pelaporan darurat.');
   };
-
-  const activeSheltersCount = shelters.length;
 
   return (
     <div className="w-full">
@@ -838,54 +781,163 @@ export const HomePage: React.FC = () => {
               as="h2"
               className="text-2xl sm:text-3xl font-black text-white tracking-tight"
             >
-              Peta Situasi Bencana &amp; Shelter Terkini
+              Kejadian Terkini &amp; Aksi Cepat Warga
             </ScrollWordTitle>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-              <Link
-                to={PATHS.PUBLIC.DISASTERS}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-              >
-                <span>Pantau Bencana &amp; Peta</span>
-                <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
-              </Link>
-            </motion.div>
+            <Link
+              to={PATHS.PUBLIC.DISASTERS}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 hover:text-white text-xs font-bold transition-colors"
+            >
+              <span>Lihat Semua &amp; Peta</span>
+              <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
+            </Link>
           </div>
         </div>
 
-        {/* Ringkasan Peta Terpadu — Peta interaktif dipusatkan di halaman Pantauan Bencana */}
-        <div className="rounded-3xl border border-neutral-800 bg-[#121614] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-950/50 border border-rose-800/50 text-rose-300 text-[11px] font-bold">
-              <Map className="w-3.5 h-3.5 text-rose-400" />
-              <span>Satu Peta Terpadu</span>
-            </div>
-            <p className="text-sm sm:text-base text-neutral-300 leading-relaxed">
-              Seluruh pantauan kejadian bencana aktif, layer shelter evakuasi ramah disabilitas, filter kategori bahaya, dan koordinat peringatan dini kini dipusatkan di satu halaman agar lebih cepat dan praktis.
-            </p>
-            <div className="flex flex-wrap gap-2 text-xs text-neutral-300 pt-1">
-              <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 font-medium">
-                Titik Bencana Real-Time
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left: 4 Latest Live Disaster Events */}
+          <div className="lg:col-span-7 rounded-2xl border border-neutral-800 bg-[#121614] overflow-hidden flex flex-col">
+            <div className="px-5 py-3.5 border-b border-neutral-800 flex items-center justify-between">
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
+                Kejadian Bencana Terbaru
               </span>
-              <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 font-medium">
-                Layer Shelter &amp; Kapasitas
-              </span>
-              <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 font-medium">
-                Filter Kategori &amp; Lokasi Saya
+              <span className="text-[11px] font-mono text-neutral-400">
+                {overview ? `${overview.active_hazard_events} aktif` : `${recentEvents.length} terbaru`}
               </span>
             </div>
+
+            {eventsLoading ? (
+              <div className="p-5 space-y-3">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="h-14 rounded-xl bg-neutral-900/80 animate-pulse" />
+                ))}
+              </div>
+            ) : recentEvents.length === 0 ? (
+              <div className="p-8 text-center text-xs text-neutral-400 flex-1 flex items-center justify-center">
+                Belum ada kejadian aktif tercatat saat ini.
+              </div>
+            ) : (
+              <div className="divide-y divide-neutral-800/80 flex-1">
+                {recentEvents.map((ev) => {
+                  const sev = (ev.severity || '').toLowerCase();
+                  const barClass =
+                    sev === 'extreme' || sev === 'severe' || sev === 'high'
+                      ? 'bg-rose-500'
+                      : sev === 'moderate' || sev === 'medium'
+                      ? 'bg-amber-500'
+                      : 'bg-neutral-500';
+                  const timeText = ev.occurred_at
+                    ? new Date(ev.occurred_at).toLocaleString('id-ID', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '-';
+
+                  return (
+                    <Link
+                      key={ev.id}
+                      to={PATHS.PUBLIC.DISASTER_DETAIL.replace(':id', String(ev.id))}
+                      className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-neutral-900/60 transition-colors group"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className={`w-1 h-9 rounded-full shrink-0 mt-0.5 ${barClass}`} aria-hidden="true" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-white group-hover:text-rose-300 transition-colors truncate">
+                            {ev.title}
+                          </div>
+                          <div className="text-xs text-neutral-400 flex items-center gap-2 mt-0.5 truncate">
+                            <span className="truncate">{ev.region?.name || 'Wilayah Nasional'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="shrink-0 font-mono text-[11px]">{timeText}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-neutral-500 group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <Link
-            to={PATHS.PUBLIC.DISASTERS}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
-          >
-            <Map className="w-4 h-4" />
-            <span>Buka Peta Interaktif</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          {/* Right: CAP Alert Status + 3 Practical Citizen Shortcuts */}
+          <div className="lg:col-span-5 flex flex-col gap-3">
+            <Link
+              to={PATHS.PUBLIC.WARNINGS}
+              className="p-4 rounded-2xl border border-neutral-800 bg-[#171410] hover:border-amber-700/60 transition-colors flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white">Peringatan Dini CAP</div>
+                  <div className="text-[11px] text-neutral-400 truncate">
+                    {overview ? `${overview.active_alerts} peringatan aktif beredar` : 'Pantau status peringatan resmi'}
+                  </div>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-amber-400 shrink-0" />
+            </Link>
+
+            <div className="flex-1 rounded-2xl border border-neutral-800 bg-[#121614] divide-y divide-neutral-800/80 overflow-hidden flex flex-col justify-between">
+              <Link
+                to={PATHS.PUBLIC.DISASTERS}
+                className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-neutral-900/60 transition-colors group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Map className="w-4 h-4 text-rose-400 shrink-0" />
+                  <div>
+                    <div className="text-xs font-bold text-white group-hover:text-rose-300 transition-colors">
+                      Peta Bencana &amp; Layer Shelter
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      Filter kategori bahaya dan titik evakuasi
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-neutral-500 group-hover:text-rose-400 shrink-0" />
+              </Link>
+
+              <Link
+                to={PATHS.PUBLIC.SHELTERS}
+                className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-neutral-900/60 transition-colors group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Shield className="w-4 h-4 text-rose-400 shrink-0" />
+                  <div>
+                    <div className="text-xs font-bold text-white group-hover:text-rose-300 transition-colors">
+                      Direktori Shelter Terdekat
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      Kapasitas posko dan akses ramah disabilitas
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-neutral-500 group-hover:text-rose-400 shrink-0" />
+              </Link>
+
+              <Link
+                to={PATHS.PUBLIC.REPORT}
+                className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-neutral-900/60 transition-colors group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <div>
+                    <div className="text-xs font-bold text-white group-hover:text-rose-300 transition-colors">
+                      Lapor Kejadian &amp; Lacak Kode
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      Kirim laporan warga atau cek status SVX-REP
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-neutral-500 group-hover:text-rose-400 shrink-0" />
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 

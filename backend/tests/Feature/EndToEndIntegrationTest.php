@@ -84,15 +84,17 @@ class EndToEndIntegrationTest extends TestCase
         ]);
 
         $reportId = $submitRes->json('data.id');
+        $trackingCode = $submitRes->json('data.tracking_code');
 
-        // Check report status
-        $statusRes = $this->getJson("/api/v1/public/reports/{$reportId}");
+        // Check report status via high-entropy tracking code
+        $statusRes = $this->getJson("/api/v1/public/reports/{$trackingCode}");
 
         $statusRes->assertStatus(200)
             ->assertJson([
                 'success' => true,
                 'data' => [
                     'id' => $reportId,
+                    'tracking_code' => $trackingCode,
                     'status' => 'pending',
                     'title' => 'Genangan Air Dekat Stasiun',
                 ],
@@ -107,11 +109,11 @@ class EndToEndIntegrationTest extends TestCase
                     'status',
                     'hazard_type',
                     'region',
-                    'latitude',
-                    'longitude',
                     'created_at',
                 ],
-            ]);
+            ])
+            ->assertJsonMissingPath('data.latitude')
+            ->assertJsonMissingPath('data.longitude');
     }
 
     /**

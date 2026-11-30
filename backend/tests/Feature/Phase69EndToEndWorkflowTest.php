@@ -63,8 +63,9 @@ class Phase69EndToEndWorkflowTest extends TestCase
             ->getJson("/api/v1/user/reports/{$reportId}");
         $this->assertContains($otherRes->getStatusCode(), [403, 404]);
 
-        // 3. Public tracking works by ID
-        $this->getJson("/api/v1/public/reports/{$reportId}")
+        // 3. Public tracking works by high-entropy tracking code (not bare numeric ID)
+        $trackingCode = $createRes->json('data.tracking_code');
+        $this->getJson("/api/v1/public/reports/{$trackingCode}")
             ->assertStatus(200)
             ->assertJsonPath('data.status', 'pending');
 

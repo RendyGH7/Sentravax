@@ -167,10 +167,9 @@ export const PublicDisastersPage: React.FC = () => {
     setSheltersLoading(true);
     setSheltersError(false);
     publicService
-      .getShelters()
+      .getShelters({ per_page: 12 })
       .then((res) => {
-        const list = res.shelters || [];
-        setActiveSheltersCount(list.filter((s) => s.status !== 'full' && s.status !== 'closed').length);
+        setActiveSheltersCount((res.data || []).length);
       })
       .catch(() => {
         setSheltersError(true);
@@ -182,16 +181,19 @@ export const PublicDisastersPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    publicService
-      .getOverview()
-      .then((data) => {
-        if (isMounted) setOverview(data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setOverviewLoading(false);
-      });
-    fetchSheltersSummary();
+    queueMicrotask(() => {
+      if (!isMounted) return;
+      publicService
+        .getOverview()
+        .then((data) => {
+          if (isMounted) setOverview(data);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (isMounted) setOverviewLoading(false);
+        });
+      fetchSheltersSummary();
+    });
     return () => {
       isMounted = false;
     };

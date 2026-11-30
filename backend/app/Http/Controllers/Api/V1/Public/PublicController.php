@@ -1100,8 +1100,11 @@ class PublicController extends Controller
             'source' => $userId ? 'authenticated_citizen' : 'zero_barrier_public',
         ];
 
-        $reportId = DB::transaction(function () use ($userId, $validated, $photoPath, $mediaData, $lon, $lat) {
+        $trackingCode = CommunityReport::generateTrackingCode();
+
+        $reportId = DB::transaction(function () use ($userId, $validated, $photoPath, $mediaData, $lon, $lat, $trackingCode) {
             $id = DB::table('community_reports')->insertGetId([
+                'tracking_code' => $trackingCode,
                 'user_id' => $userId,
                 'hazard_type_id' => $validated['hazard_type_id'],
                 'region_id' => $validated['region_id'],
@@ -1132,7 +1135,7 @@ class PublicController extends Controller
             'message' => 'Laporan kejadian bencana darurat berhasil dikirim tanpa hambatan dan masuk antrean verifikasi.',
             'data' => [
                 'id' => $report->id,
-                'tracking_code' => 'SVX-REP-' . str_pad((string)$report->id, 5, '0', STR_PAD_LEFT),
+                'tracking_code' => $report->tracking_code,
                 'title' => $report->title,
                 'status' => $report->status,
                 'photo_url' => $report->photo_url,
@@ -1143,21 +1146,23 @@ class PublicController extends Controller
     }
 
     /**
-     * Publicly check status of a submitted report by ID.
+     * Publicly check status of a submitted report by high-entropy tracking code.
+     * Bare numeric IDs are rejected to prevent sequential report enumeration.
      */
-    public function checkReportStatus(string $id): JsonResponse
+    public function checkReportStatus(string $trackingCode): JsonResponse
     {
-        $numericId = is_numeric($id) ? (int) $id : (int) preg_replace('/[^0-9]/', '', $id);
-        if ($numericId <= 0) {
+        $normalizedCode = strtoupper(trim($trackingCode));
+        if (! preg_match('/^SVX-REP-[A-Z0-9]{8,16}$/', $normalizedCode)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Laporan bencana dengan ID atau kode pelacakan tersebut tidak ditemukan.',
+                'message' => 'Laporan bencana dengan kode pelacakan tersebut tidak ditemukan.',
             ], 404);
         }
 
         $report = CommunityReport::query()
             ->select([
                 'id',
+                'tracking_code',
                 'hazard_type_id',
                 'region_id',
                 'title',
@@ -1166,17 +1171,15 @@ class PublicController extends Controller
                 'status',
                 'created_at',
                 'verified_at',
-                'moderation_notes',
-                DB::raw('ST_Y(location) as latitude'),
-                DB::raw('ST_X(location) as longitude'),
             ])
             ->with(['hazardType:id,slug,name,icon', 'region:id,code,name,level'])
-            ->find($numericId);
+            ->where('tracking_code', $normalizedCode)
+            ->first();
 
-        if (!$report) {
+        if (! $report) {
             return response()->json([
                 'success' => false,
-                'message' => 'Laporan bencana dengan ID tersebut tidak ditemukan.',
+                'message' => 'Laporan bencana dengan kode pelacakan tersebut tidak ditemukan.',
             ], 404);
         }
 
@@ -1184,16 +1187,13 @@ class PublicController extends Controller
             'success' => true,
             'data' => [
                 'id' => $report->id,
-                'tracking_code' => 'SVX-REP-' . str_pad((string)$report->id, 5, '0', STR_PAD_LEFT),
+                'tracking_code' => $report->tracking_code,
                 'title' => $report->title,
                 'description' => $report->description,
                 'status' => $report->status,
                 'hazard_type' => $report->hazardType,
                 'region' => $report->region,
-                'latitude' => $report->latitude,
-                'longitude' => $report->longitude,
-                'photo_url' => $report->photo_url,
-                'moderation_notes' => $report->status === 'rejected' ? $report->moderation_notes : null,
+                'photo_url' => $report->status === 'rejected' ? null : $report->photo_url,
                 'created_at' => $report->created_at->toIso8601String(),
                 'verified_at' => $report->verified_at?->toIso8601String(),
             ],

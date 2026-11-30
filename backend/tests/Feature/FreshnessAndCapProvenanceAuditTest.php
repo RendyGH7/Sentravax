@@ -421,7 +421,10 @@ XML;
         $photoPath = 'community_reports/consistent_evidence_' . uniqid() . '.jpg';
         $expectedUrl = Storage::disk('public')->url($photoPath);
 
+        $trackingCode = \App\Models\CommunityReport::generateTrackingCode();
+
         $reportId = DB::table('community_reports')->insertGetId([
+            'tracking_code' => $trackingCode,
             'user_id' => $this->citizenUser->id,
             'hazard_type_id' => $hazardType->id,
             'region_id' => $region->id,
@@ -435,8 +438,8 @@ XML;
         ]);
 
         try {
-            // 1. Public Endpoint: GET /api/v1/public/reports/{id}
-            $publicRes = $this->getJson("/api/v1/public/reports/{$reportId}");
+            // 1. Public Endpoint: GET /api/v1/public/reports/{trackingCode}
+            $publicRes = $this->getJson("/api/v1/public/reports/{$trackingCode}");
             $publicRes->assertStatus(200);
             $this->assertEquals($expectedUrl, $publicRes->json('data.photo_url'),
                 'Public endpoint photo_url must match expected public storage URL.');

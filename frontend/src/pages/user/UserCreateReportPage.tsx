@@ -503,7 +503,7 @@ export const UserCreateReportPage: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-[#9CA3AF]" />
                     <span>
-                      {trackedReport.latitude?.toFixed(4)}, {trackedReport.longitude?.toFixed(4)}
+                      {trackedReport.region?.name || 'Wilayah Terpantau'}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -514,11 +514,11 @@ export const UserCreateReportPage: React.FC = () => {
 
                 <div className="pt-2">
                   <Link
-                    to={`${PATHS.PUBLIC.MAP}?lat=${trackedReport.latitude}&lng=${trackedReport.longitude}`}
+                    to={PATHS.PUBLIC.DISASTERS}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-[#BE123C] hover:text-[#9F1239]"
                   >
                     <MapPin className="w-3.5 h-3.5" />
-                    Lihat Titik Lokasi di Peta Bencana &rarr;
+                    Pantau Kondisi di Peta Bencana &rarr;
                   </Link>
                 </div>
               </div>

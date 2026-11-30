@@ -142,9 +142,12 @@ class UserReportController extends Controller
         $lat = (float) $validated['latitude'];
         $lon = (float) $validated['longitude'];
 
+        $trackingCode = CommunityReport::generateTrackingCode();
+
         // Parameterized PostGIS point geometry insertion
-        $reportId = DB::transaction(function () use ($user, $validated, $photoPath, $lon, $lat) {
+        $reportId = DB::transaction(function () use ($user, $validated, $photoPath, $lon, $lat, $trackingCode) {
             $id = DB::table('community_reports')->insertGetId([
+                'tracking_code' => $trackingCode,
                 'user_id' => $user->id,
                 'hazard_type_id' => $validated['hazard_type_id'],
                 'region_id' => $validated['region_id'],
@@ -174,6 +177,7 @@ class UserReportController extends Controller
             'message' => 'Laporan kejadian bencana berhasil dikirim dan masuk dalam antrean verifikasi.',
             'data' => [
                 'id' => $report->id,
+                'tracking_code' => $report->tracking_code,
                 'title' => $report->title,
                 'status' => $report->status,
                 'photo_url' => $report->photo_url,

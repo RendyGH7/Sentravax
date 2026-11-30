@@ -124,7 +124,7 @@ Route::prefix('public')->group(function () {
     Route::get('/emergency-contacts', [PublicEmergencyDirectoryController::class, 'index'])->name('api.public.emergency-contacts.index');
     Route::get('/emergency-contacts/{idOrSlug}', [PublicEmergencyDirectoryController::class, 'show'])->name('api.public.emergency-contacts.show');
     Route::post('/reports', [PublicController::class, 'submitReport'])->middleware(['throttle:public-report'])->name('api.public.reports.submit');
-    Route::get('/reports/{id}', [PublicController::class, 'checkReportStatus'])->name('api.public.reports.status');
+    Route::get('/reports/{trackingCode}', [PublicController::class, 'checkReportStatus'])->middleware(['throttle:public-report-track'])->name('api.public.reports.status');
 });
 
 // ==========================================

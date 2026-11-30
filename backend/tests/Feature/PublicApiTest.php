@@ -545,19 +545,11 @@ class PublicApiTest extends TestCase
         $this->assertNotEmpty($trackingCode);
 
         try {
-            // 2. Check status via numeric ID
+            // 2. Bare numeric ID must be rejected to prevent sequential enumeration
             $resCheckId = $this->getJson("/api/v1/public/reports/{$reportId}");
-            $resCheckId->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'data' => [
-                        'id' => $reportId,
-                        'status' => 'pending',
-                        'tracking_code' => $trackingCode,
-                    ],
-                ]);
+            $resCheckId->assertStatus(404);
 
-            // 3. Check status via alphanumeric tracking code string
+            // 3. Check status via high-entropy tracking code string
             $resCheckCode = $this->getJson("/api/v1/public/reports/{$trackingCode}");
             $resCheckCode->assertStatus(200)
                 ->assertJson([

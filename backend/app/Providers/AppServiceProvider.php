@@ -102,6 +102,24 @@ class AppServiceProvider extends ServiceProvider
                     ], 429, $headers);
                 });
         });
+
+        RateLimiter::for('public-report-track', function (Request $request) {
+            if (app()->environment('testing') && ! $request->hasHeader('X-Test-Rate-Limit')) {
+                return Limit::none();
+            }
+            return Limit::perMinute(15)
+                ->by($request->ip())
+                ->response(function (Request $request, array $headers) {
+                    $retryAfter = (int) ($headers['Retry-After'] ?? 60);
+
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Terlalu banyak percobaan pelacakan laporan. Silakan tunggu {$retryAfter} detik.",
+                        'error' => 'TOO_MANY_REQUESTS',
+                        'retry_after' => $retryAfter,
+                    ], 429, $headers);
+                });
+        });
     }
 
     /**

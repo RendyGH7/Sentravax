@@ -12,6 +12,7 @@ class CommunityReport extends Model
     protected $table = 'community_reports';
 
     protected $fillable = [
+        'tracking_code',
         'user_id',
         'hazard_type_id',
         'region_id',
@@ -25,6 +26,20 @@ class CommunityReport extends Model
         'verified_at',
         'moderation_notes',
     ];
+
+    public static function generateTrackingCode(): string
+    {
+        return 'SVX-REP-' . strtoupper(bin2hex(random_bytes(5)));
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (CommunityReport $report): void {
+            if (empty($report->tracking_code)) {
+                $report->tracking_code = static::generateTrackingCode();
+            }
+        });
+    }
 
     protected $appends = [
         'photo_url',
