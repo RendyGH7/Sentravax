@@ -99,6 +99,7 @@ Route::prefix('auth')->group(function () {
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])->name('api.auth.me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
+        Route::post('/token/revoke', [AuthController::class, 'revokeToken'])->name('api.auth.token.revoke');
     });
 });
 

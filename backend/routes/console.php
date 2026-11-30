@@ -16,6 +16,11 @@ Artisan::command('db:baseline', function () {
 })->purpose('Check database baseline counts');
 
 Artisan::command('db:ensure-baseline', function () {
+    if (app()->environment('production')) {
+        $this->error('Perintah db:ensure-baseline dinonaktifkan pada environment production.');
+        return 1;
+    }
+
     // 1. Ensure Citizen User exists
     $citizenUser = \App\Models\User::where('email', 'user@sentravax.id')->first();
     if (!$citizenUser) {

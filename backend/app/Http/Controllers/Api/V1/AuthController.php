@@ -176,6 +176,8 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            'abilities' => ['nullable', 'array', 'min:1'],
+            'abilities.*' => ['string', 'in:read,write,sync,*'],
         ]);
 
         $user = User::where('email', $validated['email'])->first();
@@ -189,7 +191,9 @@ class AuthController extends Controller
         }
 
         $deviceName = $validated['device_name'] ?? 'external_client';
-        $token = $user->createToken($deviceName, ['*'], now()->addDays(30))->plainTextToken;
+        $abilities = $validated['abilities'] ?? ['*'];
+        $expiresAt = now()->addDays(30);
+        $token = $user->createToken($deviceName, $abilities, $expiresAt)->plainTextToken;
 
         return response()->json([
             'success' => true,
@@ -203,8 +207,31 @@ class AuthController extends Controller
                 ],
                 'token' => $token,
                 'token_type' => 'Bearer',
-                'expires_at' => now()->addDays(30)->toIso8601String(),
+                'abilities' => $abilities,
+                'expires_at' => $expiresAt->toIso8601String(),
             ],
+        ]);
+    }
+
+    /**
+     * Revoke the current machine API token (or all tokens when revoke_all=true).
+     */
+    public function revokeToken(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($request->boolean('revoke_all')) {
+            $user->tokens()->delete();
+        } else {
+            $token = $user->currentAccessToken();
+            if ($token && method_exists($token, 'delete')) {
+                $token->delete();
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Token API berhasil dicabut.',
         ]);
     }
 

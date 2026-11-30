@@ -152,9 +152,28 @@ export const UserCreateReportPage: React.FC = () => {
 
   useEffect(() => {
     const codeParam = searchParams.get('code');
-    if (codeParam && activeTab === 'track' && !trackedReport) {
-      handleTrackReport(codeParam);
-    }
+    if (!codeParam || activeTab !== 'track') return;
+
+    let active = true;
+    (async () => {
+      setIsTracking(true);
+      setTrackError(null);
+      try {
+        const res = await publicService.checkReportStatus(codeParam.trim());
+        if (active) setTrackedReport(res);
+      } catch (err: any) {
+        if (active) {
+          setTrackedReport(null);
+          setTrackError(err.response?.data?.message || 'Laporan dengan kode tersebut tidak ditemukan dalam repositori.');
+        }
+      } finally {
+        if (active) setIsTracking(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [searchParams, activeTab]);
 
   const handleDetectLocation = () => {
