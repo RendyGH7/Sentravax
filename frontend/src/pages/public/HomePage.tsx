@@ -739,117 +739,93 @@ export const HomePage: React.FC = () => {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-20px' }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="relative py-8 sm:py-10 border-y border-neutral-800/60 overflow-hidden"
+        className="relative py-6 sm:py-8"
       >
-        {/* Subtle accent hairline gradients along the borders */}
-        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-neutral-600/30 to-transparent pointer-events-none" />
-        <div className="absolute bottom-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-neutral-600/30 to-transparent pointer-events-none" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          {[
+            {
+              index: '01',
+              end: 514,
+              suffix: '',
+              duration: 2400,
+              title: 'Kabupaten & Kota',
+              subtitle: '38 Provinsi Terintegrasi',
+              icon: Building2,
+            },
+            {
+              index: '02',
+              end: 17508,
+              suffix: '',
+              duration: 2800,
+              title: 'Pulau Nusantara',
+              subtitle: 'Zona Maritim & Pesisir',
+              icon: Compass,
+            },
+            {
+              index: '03',
+              end: 7288,
+              suffix: '',
+              duration: 2600,
+              title: 'Kecamatan Terdata',
+              subtitle: 'Pemetaan Multi-Risiko',
+              icon: MapPin,
+            },
+            {
+              index: '04',
+              end: 14850,
+              suffix: '+',
+              duration: 2800,
+              title: 'Titik Kumpul & Posko',
+              subtitle: 'Infrastruktur Shelter Warga',
+              icon: Shield,
+            },
+          ].map((stat, idx) => {
+            const IconComp = stat.icon;
+            return (
+              <motion.div
+                key={stat.index}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-20px' }}
+                transition={{ duration: 0.45, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ y: -6, transition: { duration: 0.22 } }}
+                className="group relative overflow-hidden p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#141716] border border-neutral-200/90 dark:border-neutral-800 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(15,23,42,0.05)] hover:shadow-[0_22px_44px_-14px_rgba(190,18,60,0.18),0_8px_16px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_14px_32px_-12px_rgba(0,0,0,0.65)] hover:border-rose-300 dark:hover:border-rose-700/60 transition-all duration-300 flex flex-col justify-between cursor-default"
+              >
+                {/* Top Crimson Accent Bar */}
+                <div className="absolute top-0 left-6 right-6 h-[2px] rounded-b-full bg-gradient-to-r from-rose-600/80 via-rose-500/40 to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0">
-          {/* Kolom 1: Cakupan Wilayah Nasional */}
-          <div className="group relative p-4 sm:p-6 lg:p-7 rounded-2xl hover:bg-neutral-800/15 transition-all duration-300 lg:border-r border-neutral-800/60 flex flex-col justify-between cursor-default">
-            <div className="absolute -top-4 left-6 w-24 h-24 bg-sky-500/10 blur-[36px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[11px] font-mono font-medium text-neutral-500 group-hover:text-sky-400 transition-colors">
-                01
-              </span>
-              <span className="w-4 h-px bg-neutral-800 group-hover:w-8 group-hover:bg-sky-400/50 transition-all duration-300" />
-            </div>
-            <div className="relative">
-              <AnimatedCounter
-                end={514}
-                duration={2400}
-                className="text-3xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight text-white group-hover:text-white transition-colors"
-              />
-            </div>
-            <div className="mt-2.5 space-y-0.5">
-              <div className="text-sm sm:text-base font-semibold text-neutral-200 group-hover:text-white transition-colors">
-                Kabupaten &amp; Kota
-              </div>
-              <div className="text-xs text-neutral-500 group-hover:text-neutral-400 transition-colors">
-                38 Provinsi Terintegrasi
-              </div>
-            </div>
-          </div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60">
+                      {stat.index}
+                    </span>
+                    <span className="w-4 h-px bg-neutral-300 dark:bg-neutral-700 group-hover:w-7 group-hover:bg-rose-500 transition-all duration-300" />
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 text-rose-700 dark:text-rose-400 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white group-hover:border-rose-600 transition-colors duration-300">
+                    <IconComp className="w-4 h-4" />
+                  </div>
+                </div>
 
-          {/* Kolom 2: Teritorial Kepulauan */}
-          <div className="group relative p-4 sm:p-6 lg:p-7 rounded-2xl hover:bg-neutral-800/15 transition-all duration-300 lg:border-r border-neutral-800/60 flex flex-col justify-between cursor-default">
-            <div className="absolute -top-4 left-6 w-24 h-24 bg-indigo-500/10 blur-[36px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[11px] font-mono font-medium text-neutral-500 group-hover:text-indigo-400 transition-colors">
-                02
-              </span>
-              <span className="w-4 h-px bg-neutral-800 group-hover:w-8 group-hover:bg-indigo-400/50 transition-all duration-300" />
-            </div>
-            <div className="relative">
-              <AnimatedCounter
-                end={17508}
-                duration={2800}
-                className="text-3xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight text-white group-hover:text-white transition-colors"
-              />
-            </div>
-            <div className="mt-2.5 space-y-0.5">
-              <div className="text-sm sm:text-base font-semibold text-neutral-200 group-hover:text-white transition-colors">
-                Pulau Nusantara
-              </div>
-              <div className="text-xs text-neutral-500 group-hover:text-neutral-400 transition-colors">
-                Zona Maritim &amp; Pesisir
-              </div>
-            </div>
-          </div>
+                <div className="relative">
+                  <AnimatedCounter
+                    end={stat.end}
+                    suffix={stat.suffix}
+                    duration={stat.duration}
+                    className="text-3xl sm:text-4xl font-mono font-black tracking-tight text-neutral-950 dark:text-white"
+                  />
+                </div>
 
-          {/* Kolom 3: Pemetaan Risiko Kecamatan */}
-          <div className="group relative p-4 sm:p-6 lg:p-7 rounded-2xl hover:bg-neutral-800/15 transition-all duration-300 lg:border-r border-neutral-800/60 flex flex-col justify-between cursor-default">
-            <div className="absolute -top-4 left-6 w-24 h-24 bg-amber-500/10 blur-[36px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[11px] font-mono font-medium text-neutral-500 group-hover:text-amber-400 transition-colors">
-                03
-              </span>
-              <span className="w-4 h-px bg-neutral-800 group-hover:w-8 group-hover:bg-amber-400/50 transition-all duration-300" />
-            </div>
-            <div className="relative">
-              <AnimatedCounter
-                end={7288}
-                duration={2600}
-                className="text-3xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight text-white group-hover:text-white transition-colors"
-              />
-            </div>
-            <div className="mt-2.5 space-y-0.5">
-              <div className="text-sm sm:text-base font-semibold text-neutral-200 group-hover:text-white transition-colors">
-                Kecamatan Terdata
-              </div>
-              <div className="text-xs text-neutral-500 group-hover:text-neutral-400 transition-colors">
-                Pemetaan Multi-Risiko
-              </div>
-            </div>
-          </div>
-
-          {/* Kolom 4: Titik Evakuasi & Shelter Terdata */}
-          <div className="group relative p-4 sm:p-6 lg:p-7 rounded-2xl hover:bg-neutral-800/15 transition-all duration-300 flex flex-col justify-between cursor-default">
-            <div className="absolute -top-4 left-6 w-24 h-24 bg-rose-500/10 blur-[36px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[11px] font-mono font-medium text-neutral-500 group-hover:text-rose-400 transition-colors">
-                04
-              </span>
-              <span className="w-4 h-px bg-neutral-800 group-hover:w-8 group-hover:bg-rose-400/50 transition-all duration-300" />
-            </div>
-            <div className="relative">
-              <AnimatedCounter
-                end={14850}
-                suffix="+"
-                duration={2800}
-                className="text-3xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight text-white group-hover:text-white transition-colors"
-              />
-            </div>
-            <div className="mt-2.5 space-y-0.5">
-              <div className="text-sm sm:text-base font-semibold text-neutral-200 group-hover:text-white transition-colors">
-                Titik Kumpul &amp; Posko
-              </div>
-              <div className="text-xs text-neutral-500 group-hover:text-neutral-400 transition-colors">
-                Infrastruktur Shelter Warga
-              </div>
-            </div>
-          </div>
+                <div className="mt-3 pt-3 border-t border-neutral-100 dark:border-neutral-800/80 space-y-0.5">
+                  <div className="text-sm sm:text-base font-bold text-neutral-900 dark:text-neutral-100">
+                    {stat.title}
+                  </div>
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {stat.subtitle}
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       </motion.section>
 
