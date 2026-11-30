@@ -18,6 +18,7 @@ import {
   ChevronRight,
   ChevronLeft,
   Map as MapIcon,
+  Shield,
   ShieldAlert,
   Compass,
   CheckCircle2,
@@ -36,6 +37,7 @@ import type {
   EventsQueryParams,
   HazardSeverity,
   EventStatus,
+  PublicOverviewData,
 } from '../../types/disaster';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { DisasterMap } from '../../components/map/DisasterMap';
@@ -153,8 +155,47 @@ export const PublicDisastersPage: React.FC = () => {
   const [reloadTrigger, setReloadTrigger] = useState<number>(0);
 
   // UI Interactive States
-  const [isMapVisible, setIsMapVisible] = useState<boolean>(false);
+  const [isMapVisible, setIsMapVisible] = useState<boolean>(true);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
+  const [overview, setOverview] = useState<PublicOverviewData | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState<boolean>(true);
+  const [activeSheltersCount, setActiveSheltersCount] = useState<number>(0);
+  const [sheltersLoading, setSheltersLoading] = useState<boolean>(true);
+  const [sheltersError, setSheltersError] = useState<boolean>(false);
+
+  const fetchSheltersSummary = useCallback(() => {
+    setSheltersLoading(true);
+    setSheltersError(false);
+    publicService
+      .getShelters()
+      .then((res) => {
+        const list = res.shelters || [];
+        setActiveSheltersCount(list.filter((s) => s.status !== 'full' && s.status !== 'closed').length);
+      })
+      .catch(() => {
+        setSheltersError(true);
+      })
+      .finally(() => {
+        setSheltersLoading(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    publicService
+      .getOverview()
+      .then((data) => {
+        if (isMounted) setOverview(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setOverviewLoading(false);
+      });
+    fetchSheltersSummary();
+    return () => {
+      isMounted = false;
+    };
+  }, [fetchSheltersSummary]);
 
   // Element refs for scrolling to selected card
   const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -339,7 +380,7 @@ export const PublicDisastersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsMapVisible(!isMapVisible)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs sm:text-sm font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs sm:text-sm font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
               >
                 <MapIcon className="w-4 h-4 text-rose-400" />
                 <span>{isMapVisible ? 'Tutup Tampilan Peta' : 'Buka Tampilan Peta'}</span>
@@ -391,7 +432,7 @@ export const PublicDisastersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsMapVisible(false)}
-                className="text-xs font-semibold text-neutral-400 hover:text-white flex items-center gap-1 transition-colors"
+                className="text-xs font-semibold text-neutral-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Sembunyikan Peta</span>
@@ -403,12 +444,70 @@ export const PublicDisastersPage: React.FC = () => {
                 height="100%"
                 selectedEventId={selectedEventId}
                 onSelectEvent={handleMapSelectEvent}
-                showFilters={false}
+                showFilters={true}
+                showLegend={true}
+                showControls={true}
                 showEventList={false}
+                initialShowShelters={true}
               />
             </div>
           </div>
         )}
+
+        {/* Telemetry Summary Ticker */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3.5 rounded-2xl bg-[#161113] border border-neutral-800 flex items-center justify-between">
+            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              Bencana Aktif:
+            </span>
+            <span className="font-bold text-rose-400 text-sm tracking-tight">
+              {overviewLoading ? '...' : (overview?.active_hazard_events ?? totalEvents)} Titik
+            </span>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-[#171410] border border-neutral-800 flex items-center justify-between">
+            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              Peringatan CAP:
+            </span>
+            <span className="font-bold text-amber-400 text-sm tracking-tight">
+              {overviewLoading ? '...' : (overview?.active_alerts ?? 0)} Peringatan
+            </span>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-[#111714] border border-neutral-800 flex items-center justify-between">
+            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              Shelter Terbuka:
+            </span>
+            <span className="font-bold text-rose-400 text-sm tracking-tight flex items-center gap-1.5">
+              {sheltersLoading ? (
+                '...'
+              ) : sheltersError ? (
+                <>
+                  <span>Tidak tersedia</span>
+                  <button
+                    type="button"
+                    onClick={fetchSheltersSummary}
+                    className="text-[10px] underline text-rose-300 hover:text-rose-200 cursor-pointer"
+                  >
+                    Coba lagi
+                  </button>
+                </>
+              ) : (
+                `${activeSheltersCount} Lokasi`
+              )}
+            </span>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-[#101618] border border-neutral-800 flex items-center justify-between">
+            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
+              <Radio className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              Status Jaringan:
+            </span>
+            <span className="font-bold text-cyan-400 text-sm">
+              Aktif 24 Jam
+            </span>
+          </div>
+        </div>
 
         {/* 3. SEARCH & MULTI-HAZARD FILTER TOOLBAR */}
         <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">

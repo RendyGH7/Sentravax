@@ -99,12 +99,14 @@ export const PublicLayout: React.FC = () => {
     location.pathname.startsWith(PATHS.PUBLIC.WARNINGS);
   const isSiagaActive = location.pathname.startsWith(PATHS.PUBLIC.PREPAREDNESS);
   const isShelterActive = location.pathname.startsWith(PATHS.PUBLIC.SHELTERS);
+  const isEducationActive = location.pathname.startsWith(PATHS.PUBLIC.EDUCATION);
 
   const navLinks = [
     { label: 'Beranda', to: PATHS.PUBLIC.HOME, active: isHomeActive },
     { label: 'Pantauan Bencana', to: PATHS.PUBLIC.DISASTERS, active: isPantauanActive },
     { label: 'Siaga 72 Jam', to: PATHS.PUBLIC.PREPAREDNESS, active: isSiagaActive },
     { label: 'Direktori Shelter', to: PATHS.PUBLIC.SHELTERS, active: isShelterActive },
+    { label: 'Pusat Edukasi', to: PATHS.PUBLIC.EDUCATION, active: isEducationActive },
   ];
 
   return (
@@ -145,7 +147,7 @@ export const PublicLayout: React.FC = () => {
               >
                 <Link
                   to={item.to}
-                  className={`px-3.5 py-1.5 rounded-xl text-[13px] transition-all ${
+                  className={`px-3 py-1.5 rounded-xl text-[13px] whitespace-nowrap transition-all ${
                     item.active
                       ? 'text-rose-300 bg-neutral-800/90 border border-neutral-700 font-bold'
                       : 'text-neutral-200 hover:text-white hover:bg-white/[0.12] font-medium'

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { PATHS } from '../../app/router/paths';
@@ -20,7 +20,6 @@ import {
   Navigation,
   CheckCircle2,
   Compass,
-  RefreshCw,
   ExternalLink,
   Star,
   Mail,
@@ -39,11 +38,6 @@ import {
   Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
-
-// Lazy-load Leaflet map module for instant smooth rendering
-const DisasterMap = lazy(() =>
-  import('../../components/map').then((mod) => ({ default: mod.DisasterMap }))
-);
 
 interface Testimonial {
   id: string;
@@ -861,81 +855,37 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Embedded Leaflet Map */}
-        <div className="rounded-3xl border border-neutral-800 overflow-hidden bg-[#0d0f11]">
-          <Suspense
-            fallback={
-              <div className="h-[520px] w-full flex flex-col items-center justify-center gap-3 bg-[#0a1410] text-xs text-rose-300">
-                <RefreshCw className="w-6 h-6 animate-spin text-rose-400" />
-                <span>Memuat Peta Situasi Siaga Bencana...</span>
-              </div>
-            }
-          >
-            <DisasterMap
-              theme={theme}
-              height="520px"
-              showFilters={true}
-              showLegend={true}
-              showControls={true}
-              showEventList={false}
-              initialShowShelters={true}
-            />
-          </Suspense>
-        </div>
+        {/* Ringkasan Peta Terpadu — Peta interaktif dipusatkan di halaman Pantauan Bencana */}
+        <div className="rounded-3xl border border-neutral-800 bg-[#121614] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-950/50 border border-rose-800/50 text-rose-300 text-[11px] font-bold">
+              <Map className="w-3.5 h-3.5 text-rose-400" />
+              <span>Satu Peta Terpadu</span>
+            </div>
+            <p className="text-sm sm:text-base text-neutral-300 leading-relaxed">
+              Seluruh pantauan kejadian bencana aktif, layer shelter evakuasi ramah disabilitas, filter kategori bahaya, dan koordinat peringatan dini kini dipusatkan di satu halaman agar lebih cepat dan praktis.
+            </p>
+            <div className="flex flex-wrap gap-2 text-xs text-neutral-300 pt-1">
+              <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 font-medium">
+                Titik Bencana Real-Time
+              </span>
+              <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 font-medium">
+                Layer Shelter &amp; Kapasitas
+              </span>
+              <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 font-medium">
+                Filter Kategori &amp; Lokasi Saya
+              </span>
+            </div>
+          </div>
 
-        {/* Telemetry Summary Ticker */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
-          <div className="p-3.5 rounded-2xl bg-[#161113] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              Bencana Aktif:
-            </span>
-            <span className="font-bold text-rose-400 text-sm tracking-tight">
-              {overviewLoading ? '...' : (overview?.active_hazard_events ?? events.length)} Titik
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#171410] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              Peringatan CAP:
-            </span>
-            <span className="font-bold text-amber-400 text-sm tracking-tight">
-              {overviewLoading ? '...' : (overview?.active_alerts ?? alerts.length)} Peringatan
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#111714] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              Shelter Terbuka:
-            </span>
-            <span className="font-bold text-rose-400 text-sm tracking-tight flex items-center gap-1.5">
-              {sheltersLoading ? (
-                '...'
-              ) : sheltersError ? (
-                <>
-                  <span>Tidak tersedia</span>
-                  <button
-                    type="button"
-                    onClick={fetchShelters}
-                    className="text-[10px] underline text-rose-300 hover:text-rose-200 cursor-pointer"
-                  >
-                    Coba lagi
-                  </button>
-                </>
-              ) : (
-                `${activeSheltersCount} Lokasi`
-              )}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#101618] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              Status Jaringan:
-            </span>
-            <span className="font-bold text-cyan-400 text-sm">
-              Aktif 24 Jam
-            </span>
-          </div>
+          <Link
+            to={PATHS.PUBLIC.DISASTERS}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
+          >
+            <Map className="w-4 h-4" />
+            <span>Buka Peta Interaktif</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </section>
 

@@ -11,7 +11,7 @@ import type {
 } from '../../types';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { DisasterMap } from '../../components/map/DisasterMap';
+import { MiniLocationMap } from '../../components/map/MiniLocationMap';
 import { ProvenanceBadge } from '../../components/shared/DataTrustBadges';
 import { EmergencyHotlineStrip } from '../../components/shared/EmergencyHotlineStrip';
 import { useAuth } from '../../app/context/useAuth';
@@ -630,21 +630,20 @@ export const PublicPreparednessPage: React.FC = () => {
             </span>
           </div>
 
-          <div className="rounded-2xl overflow-hidden border border-neutral-800 bg-[#121614]">
-            <DisasterMap
-              theme="dark"
-              height="380px"
-              selectedLocation={{
-                latitude: parseFloat(latitude) || -6.2088,
-                longitude: parseFloat(longitude) || 106.8456,
-                label: analysisResult?.location.region?.name || 'Titik Analisis Kesiapsiagaan',
-              }}
-              onMapClick={handleMapClick}
-              showFilters={true}
-              showLegend={false}
-              showControls={true}
-              showEventList={false}
+          <div className="rounded-2xl overflow-hidden border border-neutral-800 bg-[#121614] h-[280px]">
+            <MiniLocationMap
+              latitude={parseFloat(latitude) || -6.2088}
+              longitude={parseFloat(longitude) || 106.8456}
+              onChangePosition={handleMapClick}
             />
+          </div>
+          <div className="flex justify-end">
+            <Link
+              to={PATHS.PUBLIC.DISASTERS}
+              className="text-xs font-semibold text-rose-400 hover:text-rose-300 transition-colors"
+            >
+              Buka Peta Bencana &amp; Shelter Lengkap &rarr;
+            </Link>
           </div>
         </div>
       </section>

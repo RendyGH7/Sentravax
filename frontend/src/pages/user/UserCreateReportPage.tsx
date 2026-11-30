@@ -577,10 +577,10 @@ export const UserCreateReportPage: React.FC = () => {
               </Link>
             ) : (
               <Link
-                to={PATHS.PUBLIC.MAP}
+                to={PATHS.PUBLIC.DISASTERS}
                 className="px-5 py-2.5 rounded-xl bg-[#BE123C] text-white text-xs font-bold hover:bg-[#9F1239] transition-colors shadow-xs"
               >
-                Pantau Peta Risiko
+                Pantau Peta Bencana
               </Link>
             )}
             <button
