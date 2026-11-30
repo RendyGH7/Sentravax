@@ -1793,7 +1793,7 @@ export const HomePage: React.FC = () => {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-40px' }}
         transition={{ duration: 0.6 }}
-        className="relative overflow-hidden rounded-3xl bg-neutral-950 border border-neutral-800 text-white p-8 sm:p-14 text-center space-y-6"
+        className="relative overflow-hidden rounded-3xl bg-neutral-950 border border-neutral-800 text-white p-8 sm:p-14 text-center"
       >
         <img
           src="/images/cta-preparedness-bg.jpg"
@@ -1806,7 +1806,8 @@ export const HomePage: React.FC = () => {
           className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/55 to-black/75"
         />
 
-        <div className="relative z-10 max-w-2xl mx-auto space-y-3">
+        <div className="relative z-10 space-y-6">
+          <div className="max-w-2xl mx-auto space-y-3">
           <ScrollWordTitle
             as="h2"
             className="text-2xl sm:text-4xl font-black tracking-tight text-white drop-shadow-sm"
@@ -1836,6 +1837,7 @@ export const HomePage: React.FC = () => {
               <span>Daftar Akun Warga Siaga</span>
             </Link>
           </motion.div>
+        </div>
         </div>
       </motion.section>
       </div>

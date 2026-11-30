@@ -63,9 +63,13 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const isDemoPresetsEnabled =
+    import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
   const handleSelectDevAccount = (accEmail: string) => {
+    if (!isDemoPresetsEnabled) return;
     setEmail(accEmail);
-    setPassword('Sentravax2026!');
+    setPassword(import.meta.env.VITE_DEMO_PASSWORD || 'Sentravax2026!');
     setErrorMessage(null);
   };
 
@@ -112,40 +116,42 @@ export const LoginPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Development Quick Fill Presets */}
-            <div className="p-3.5 rounded-2xl bg-[#0d100f] border border-neutral-800 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-mono text-neutral-300">
-                <span className="flex items-center gap-1.5 font-bold text-white">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400" /> Akun Pengujian Development:
-                </span>
-                <span className="text-[10px] text-amber-400 font-bold bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-700">
-                  1-KLIK
-                </span>
+            {/* Development Quick Fill Presets (excluded from production builds) */}
+            {isDemoPresetsEnabled && (
+              <div className="p-3.5 rounded-2xl bg-[#0d100f] border border-neutral-800 space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-300">
+                  <span className="flex items-center gap-1.5 font-bold text-white">
+                    <KeyRound className="w-3.5 h-3.5 text-amber-400" /> Akun Pengujian Development:
+                  </span>
+                  <span className="text-[10px] text-amber-400 font-bold bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-700">
+                    1-KLIK
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDevAccount('user@sentravax.id')}
+                    className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-bold transition-colors cursor-pointer text-center"
+                  >
+                    Warga
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDevAccount('intelligence@sentravax.go.id')}
+                    className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-amber-300 font-bold transition-colors cursor-pointer text-center"
+                  >
+                    Intelijen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDevAccount('admin@sentravax.go.id')}
+                    className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-blue-300 font-bold transition-colors cursor-pointer text-center"
+                  >
+                    Admin
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleSelectDevAccount('user@sentravax.id')}
-                  className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-bold transition-colors cursor-pointer text-center"
-                >
-                  Warga
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDevAccount('intelligence@sentravax.go.id')}
-                  className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-amber-300 font-bold transition-colors cursor-pointer text-center"
-                >
-                  Intelijen
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDevAccount('admin@sentravax.go.id')}
-                  className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-blue-300 font-bold transition-colors cursor-pointer text-center"
-                >
-                  Admin
-                </button>
-              </div>
-            </div>
+            )}
 
             {errorMessage && (
               <ErrorMessage
