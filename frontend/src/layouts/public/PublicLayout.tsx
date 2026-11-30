@@ -17,7 +17,6 @@ import {
   X,
   MoreHorizontal,
   AlertTriangle,
-  BookOpen,
   Info,
   Radio,
   Smartphone,
@@ -228,13 +227,6 @@ export const PublicLayout: React.FC = () => {
                   >
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                     <span>Peringatan Dini CAP</span>
-                  </Link>
-                  <Link
-                    to={PATHS.PUBLIC.EDUCATION}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-neutral-300 hover:bg-white/10 hover:text-white transition-colors"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Pusat Edukasi</span>
                   </Link>
                   <Link
                     to={PATHS.PUBLIC.EMERGENCY_DIRECTORY}
