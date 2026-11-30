@@ -1659,7 +1659,7 @@ export const HomePage: React.FC = () => {
                   <h3 className="text-sm sm:text-base font-bold text-white">
                     Formulir Komunikasi &amp; Partisipasi Warga
                   </h3>
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-950/60 text-amber-300 border border-amber-800/60 font-medium">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 font-semibold">
                     Belum Tersedia
                   </span>
                 </div>
@@ -1670,16 +1670,16 @@ export const HomePage: React.FC = () => {
 
               <div
                 role="status"
-                className="p-4 rounded-2xl bg-amber-950/30 border border-amber-800/50 text-xs text-amber-200 flex items-start gap-3"
+                className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3"
               >
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-1.5 leading-relaxed">
-                  <p className="font-bold text-amber-100">
+                  <p className="font-bold text-amber-950 dark:text-amber-100">
                     Pengiriman pesan langsung melalui formulir web belum tersedia.
                   </p>
-                  <p className="text-amber-200/90">
+                  <p className="text-amber-900/90 dark:text-amber-200/90">
                     Layanan penerimaan pesan publik pada backend belum diaktifkan, sehingga formulir ini dinonaktifkan dan tidak mengumpulkan atau mengirimkan data pribadi Anda. Untuk komunikasi, silakan gunakan kanal email/WhatsApp resmi di sebelah kiri, atau gunakan{' '}
-                    <Link to={PATHS.PUBLIC.REPORT} className="text-white font-bold underline hover:text-amber-100">
+                    <Link to={PATHS.PUBLIC.REPORT} className="text-rose-700 dark:text-white font-bold underline hover:text-rose-900 dark:hover:text-amber-100">
                       Halaman Lapor Bencana
                     </Link>{' '}
                     untuk melaporkan kejadian darurat lapangan.
