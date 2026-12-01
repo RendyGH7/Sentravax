@@ -1058,13 +1058,13 @@ export const PublicPreparednessPage: React.FC = () => {
                   </div>
 
                   {/* Category Filter Chips */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 pb-1 text-xs">
                     {['all', 'dokumen', 'medis', 'logistik'].map((cat) => (
                       <button
                         key={cat}
                         type="button"
                         onClick={() => setChecklistFilter(cat)}
-                        className={`px-3 py-1 rounded-xl font-bold capitalize transition-all ${
+                        className={`px-3 py-1.5 rounded-xl font-bold capitalize transition-all ${
                           checklistFilter === cat
                             ? 'bg-rose-700 text-white shadow-xs'
                             : 'bg-neutral-900 text-neutral-400 border border-neutral-800 hover:text-white'

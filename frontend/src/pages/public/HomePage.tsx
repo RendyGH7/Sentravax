@@ -597,7 +597,7 @@ export const HomePage: React.FC = () => {
       {/* ========================================================================= */}
       {/* 1. HERO: Full-Bleed Edge-to-Edge Cinematic Experience                      */}
       {/* ========================================================================= */}
-      <section data-dark-media="true" className="relative w-full min-h-screen flex flex-col justify-center items-center text-center px-4 sm:px-6 lg:px-8 overflow-hidden bg-[#0d0f11] text-white">
+      <section data-dark-media="true" className="relative w-full min-h-[85dvh] sm:min-h-screen flex flex-col justify-center items-center text-center px-4 sm:px-6 lg:px-8 overflow-hidden bg-[#0d0f11] text-white">
         {/* Full-bleed background image with smooth entrance scale */}
         <motion.img
           initial={{ scale: 1.15, opacity: 0 }}
@@ -614,7 +614,7 @@ export const HomePage: React.FC = () => {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-rose-500/10 via-transparent to-transparent pointer-events-none" />
 
         {/* Foreground Content */}
-        <div className="relative z-10 max-w-4xl mx-auto space-y-6 sm:space-y-8 pt-28 sm:pt-36 pb-20 px-4">
+        <div className="relative z-10 max-w-4xl mx-auto space-y-5 sm:space-y-8 pt-24 sm:pt-36 pb-14 sm:pb-20 px-2 sm:px-4">
           {/* Heading */}
           <ScrollWordTitle
             as="h1"
@@ -666,7 +666,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Main Content Sections Container */}
-      <div className="space-y-16 py-8 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto text-neutral-100">
+      <div className="space-y-12 sm:space-y-16 py-6 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto text-neutral-100">
 
       {/* ========================================================================= */}
       {/* 3. INTEGRASI OTORITAS & STATUS SISTEM NASIONAL (Data Angka & Counter)     */}
@@ -1111,7 +1111,7 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Filter Kategori Bahaya */}
-        <div className="flex items-center justify-center gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex flex-wrap items-center justify-center gap-2 pb-2">
           {[
             { id: 'all', label: 'Semua Dokumentasi (10)' },
             { id: 'flood', label: 'Banjir & Cuaca Ekstrem (4)' },

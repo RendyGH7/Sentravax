@@ -121,12 +121,12 @@ export const PublicLayout: React.FC = () => {
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
         className="fixed top-0 inset-x-0 z-50 pt-3 sm:pt-4 px-3 sm:px-6 lg:px-8 pointer-events-none transition-all duration-300"
       >
-        <div className="pointer-events-auto max-w-6xl mx-auto h-16 px-4 sm:px-6 rounded-2xl bg-white/55 hover:bg-white/65 dark:bg-white/[0.08] dark:hover:bg-white/[0.12] backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/25 shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.85),0_10px_32px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.4),0_12px_36px_rgba(0,0,0,0.5)] flex items-center justify-between gap-3 transition-all">
+        <div className="pointer-events-auto max-w-6xl mx-auto h-14 sm:h-16 px-3 sm:px-6 rounded-2xl bg-white/55 hover:bg-white/65 dark:bg-white/[0.08] dark:hover:bg-white/[0.12] backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/25 shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.85),0_10px_32px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.4),0_12px_36px_rgba(0,0,0,0.5)] flex items-center justify-between gap-2 sm:gap-3 transition-all">
           {/* Brand Logo & Platform Title */}
-          <Link to={PATHS.PUBLIC.HOME} className="flex items-center gap-2.5 shrink-0 group">
-            <SentravaxLogo size={36} className="transition-transform group-hover:scale-105 shadow-xs" />
-            <div className="flex flex-col">
-              <span className="text-[15px] font-extrabold tracking-tight text-white drop-shadow-sm">
+          <Link to={PATHS.PUBLIC.HOME} className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink group">
+            <SentravaxLogo size={32} className="sm:w-9 sm:h-9 shrink-0 transition-transform group-hover:scale-105 shadow-xs" />
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm sm:text-[15px] font-extrabold tracking-tight text-white drop-shadow-sm truncate">
                 SENTRAVAX
               </span>
               <span className="text-[10px] text-neutral-300 font-medium tracking-tight -mt-0.5 hidden sm:block">
@@ -159,19 +159,19 @@ export const PublicLayout: React.FC = () => {
           </nav>
 
           {/* Right Action Tools: Lapor & Auth */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Quick Report Tool */}
             <Link
               to={PATHS.PUBLIC.REPORT}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 border border-rose-800/60 transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 border border-rose-800/60 transition-colors whitespace-nowrap"
             >
-              <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
               <span>Lapor</span>
             </Link>
 
             {/* Auth Button */}
             {isAuthenticated && user ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   to={
                     user.role === 'admin'
@@ -180,10 +180,10 @@ export const PublicLayout: React.FC = () => {
                       ? PATHS.INTELLIGENCE.OVERVIEW
                       : PATHS.USER.DASHBOARD
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-950/60 hover:bg-rose-900/60 text-rose-200 border border-rose-800/50 transition-colors"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-rose-950/60 hover:bg-rose-900/60 text-rose-200 border border-rose-800/50 transition-colors max-w-[96px] sm:max-w-none"
                 >
-                  <User className="w-3.5 h-3.5 text-rose-300" />
-                  <span>{user.name.split(' ')[0]}</span>
+                  <User className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                  <span className="truncate">{user.name.split(' ')[0]}</span>
                 </Link>
                 <button
                   type="button"
@@ -198,9 +198,9 @@ export const PublicLayout: React.FC = () => {
             ) : (
               <Link
                 to={PATHS.PUBLIC.LOGIN}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-700 hover:bg-rose-600 text-white transition-colors"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-rose-700 hover:bg-rose-600 text-white transition-colors whitespace-nowrap"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
                 <span>Masuk</span>
               </Link>
             )}
@@ -289,7 +289,7 @@ export const PublicLayout: React.FC = () => {
             {/* Mobile menu hamburger button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 text-neutral-300 hover:text-white rounded-xl hover:bg-white/[0.12] min-w-[38px] min-h-[38px] flex items-center justify-center transition-colors cursor-pointer"
+              className="lg:hidden p-1.5 sm:p-2 text-neutral-300 hover:text-white rounded-xl hover:bg-white/[0.12] min-w-[36px] min-h-[36px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center transition-colors cursor-pointer shrink-0"
               aria-label="Buka menu navigasi"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -325,33 +325,8 @@ export const PublicLayout: React.FC = () => {
               ))}
             </div>
 
-            {/* Mobile Download App Banner Card */}
-            <div className="p-4 rounded-2xl bg-[#181818] border border-rose-500/20 space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-white">Aplikasi SENTRAVAX Siaga</h4>
-                  <p className="text-[10px] text-neutral-400">Tersedia di Play Store &amp; App Store</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <GooglePlayBadge className="justify-center py-1.5 px-2" />
-                <AppStoreBadge className="justify-center py-1.5 px-2" />
-              </div>
-            </div>
-
-            {/* Quick Actions & Portals */}
+            {/* Quick Portals */}
             <div className="pt-2 border-t border-[#262626] flex flex-col gap-2">
-              <Link
-                to={PATHS.PUBLIC.REPORT}
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-2.5 px-4 rounded-xl text-center text-xs font-bold text-rose-300 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/30 transition-colors flex items-center justify-center gap-2"
-              >
-                <AlertCircle className="w-4 h-4 text-rose-400" />
-                <span>Lapor Bencana</span>
-              </Link>
               <Link
                 to={PATHS.USER.DASHBOARD}
                 onClick={() => setMobileMenuOpen(false)}
@@ -359,15 +334,6 @@ export const PublicLayout: React.FC = () => {
               >
                 Portal Warga
               </Link>
-              {!isAuthenticated && (
-                <Link
-                  to={PATHS.PUBLIC.LOGIN}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-2.5 px-4 rounded-xl text-center text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 shadow-xs transition-colors"
-                >
-                  Masuk ke Akun
-                </Link>
-              )}
             </div>
           </div>
         )}

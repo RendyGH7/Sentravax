@@ -230,7 +230,7 @@ export const PublicEducationPage: React.FC = () => {
           </div>
 
           {/* Hazard Type Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none text-xs">
+          <div className="flex flex-wrap items-center gap-2 pb-1 pt-1 text-xs">
             <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider shrink-0 mr-1">
               Bahaya:
             </span>
