@@ -99,7 +99,7 @@ export const LoginPage: React.FC = () => {
 
         {/* Right Column: Sleek Login Form Card */}
         <div className="lg:col-span-5 w-full max-w-md mx-auto">
-          <div className="bg-white/[0.06] backdrop-blur-md backdrop-saturate-150 border border-white/20 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.22)] rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
+          <div className="bg-white/[0.03] backdrop-blur-[5px] backdrop-saturate-150 border border-white/20 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.24)] rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
             {/* Form Header */}
             <div className="text-center">
               <SentravaxLogo size={40} className="mx-auto mb-2 shadow-sm" />
@@ -161,7 +161,7 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@email.com"
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/25 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/30 backdrop-blur-[2px] border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                   />
                 </div>
               </div>
@@ -181,7 +181,7 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/25 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/30 backdrop-blur-[2px] border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                   />
                 </div>
               </div>

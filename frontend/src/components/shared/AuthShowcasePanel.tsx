@@ -18,18 +18,18 @@ export const AuthShowcasePanel: React.FC<AuthShowcasePanelProps> = ({
       <svg
         aria-hidden="true"
         viewBox="0 0 760 560"
-        className="pointer-events-none absolute -left-16 -top-36 w-[760px] h-[560px] opacity-100"
+        className="pointer-events-none absolute -left-16 -top-36 w-[760px] h-[560px] overflow-visible opacity-100"
         fill="none"
       >
         <defs>
-          <radialGradient id="svxBgGlowPrimary" cx="35%" cy="55%" r="46%">
+          <radialGradient id="svxBgGlowPrimary" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.24" />
-            <stop offset="52%" stopColor="#BE123C" stopOpacity="0.09" />
+            <stop offset="55%" stopColor="#BE123C" stopOpacity="0.08" />
             <stop offset="100%" stopColor="#0d0f11" stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="svxBgGlowSecondary" cx="78%" cy="22%" r="36%">
+          <radialGradient id="svxBgGlowSecondary" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#FB7185" stopOpacity="0.16" />
-            <stop offset="55%" stopColor="#F59E0B" stopOpacity="0.06" />
+            <stop offset="55%" stopColor="#F59E0B" stopOpacity="0.05" />
             <stop offset="100%" stopColor="#0d0f11" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="svxWaveGradMain" x1="0%" y1="50%" x2="100%" y2="20%">
