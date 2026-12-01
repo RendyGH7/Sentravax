@@ -80,12 +80,12 @@ export const LoginPage: React.FC = () => {
       <img
         src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=85&w=2560"
         alt="Atmospheric Satellite Earth & Sensor Telemetry Network"
-        className="absolute inset-0 w-full h-full object-cover object-center opacity-30 scale-105 pointer-events-none select-none"
+        className="absolute inset-0 w-full h-full object-cover object-center opacity-45 scale-105 pointer-events-none select-none"
         loading="eager"
       />
 
       {/* Public dark theme gradient overlay (#0d0f11) */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#0d0f11]/85 via-[#0d0f11]/70 to-[#0d0f11]/95 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0d0f11]/70 via-[#0d0f11]/50 to-[#0d0f11]/85 pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-rose-500/12 via-transparent to-transparent pointer-events-none" />
 
       {/* Main Container: Split Two-Column Grid */}
