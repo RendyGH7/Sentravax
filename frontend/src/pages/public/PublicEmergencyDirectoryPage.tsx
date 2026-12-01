@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { publicService } from '../../services/public-service';
 import { ScrollWordTitle } from '../../components/shared/ScrollWordTitle';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import type {
   PublicEmergencyContact,
   PublicEmergencyContactChannel,
@@ -519,73 +520,44 @@ export const PublicEmergencyDirectoryPage: React.FC = () => {
           {/* Category Filter */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-neutral-400 block">Kategori Layanan</label>
-            <select
+            <CustomSelect
               value={category}
-              onChange={(e) => {
-                setCategory(e.target.value as EmergencyDirectoryCategory | 'all');
+              onChange={(val) => {
+                setCategory(val as EmergencyDirectoryCategory | 'all');
                 setPage(1);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-[#0a0c0b] border border-neutral-700/80 text-neutral-200 text-xs focus:outline-none focus:border-rose-500 cursor-pointer"
-            >
-              {CATEGORY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              options={CATEGORY_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+            />
           </div>
 
           {/* Scope Filter */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-neutral-400 block">Cakupan Wilayah</label>
-            <select
+            <CustomSelect
               value={scope}
-              onChange={(e) => {
-                setScope(e.target.value as EmergencyDirectoryScope | 'all');
+              onChange={(val) => {
+                setScope(val as EmergencyDirectoryScope | 'all');
                 setPage(1);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-[#0a0c0b] border border-neutral-700/80 text-neutral-200 text-xs focus:outline-none focus:border-rose-500 cursor-pointer"
-            >
-              {SCOPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              options={SCOPE_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+            />
           </div>
 
           {/* Region Filter (Province & Regency Levels) */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-neutral-400 block">Wilayah Administratif</label>
-            <select
-              value={regionId}
-              onChange={(e) => {
-                const val = e.target.value;
+            <CustomSelect
+              value={String(regionId)}
+              onChange={(val) => {
                 setRegionId(val === 'all' ? 'all' : Number(val));
                 setPage(1);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-[#0a0c0b] border border-neutral-700/80 text-neutral-200 text-xs focus:outline-none focus:border-rose-500 cursor-pointer"
-            >
-              <option value="all">Semua Wilayah (Termasuk Nasional)</option>
-              {provinceRegions.length > 0 && (
-                <optgroup label="Tingkat Provinsi">
-                  {provinceRegions.map((reg) => (
-                    <option key={reg.id} value={reg.id}>
-                      {reg.name} (Provinsi)
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {regencyRegions.length > 0 && (
-                <optgroup label="Tingkat Kabupaten / Kota">
-                  {regencyRegions.map((reg) => (
-                    <option key={reg.id} value={reg.id}>
-                      {reg.name} (Kab/Kota)
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
+              options={[
+                { value: 'all', label: 'Semua Wilayah (Termasuk Nasional)' },
+                ...provinceRegions.map((reg) => ({ value: String(reg.id), label: `${reg.name} (Provinsi)` })),
+                ...regencyRegions.map((reg) => ({ value: String(reg.id), label: `${reg.name} (Kab/Kota)` })),
+              ]}
+            />
           </div>
         </div>
 

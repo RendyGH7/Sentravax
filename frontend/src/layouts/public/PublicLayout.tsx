@@ -242,14 +242,6 @@ export const PublicLayout: React.FC = () => {
                     <Info className="w-3.5 h-3.5 text-rose-400" />
                     <span>Tentang Platform</span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setDownloadModalOpen(true)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-neutral-300 hover:bg-white/10 hover:text-white transition-colors text-left cursor-pointer"
-                  >
-                    <Smartphone className="w-3.5 h-3.5 text-rose-400" />
-                    <span>Unduh Aplikasi Mobile</span>
-                  </button>
 
                   <div className="pt-1 my-1 border-t border-[#262626]" />
                   <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-3 py-1">

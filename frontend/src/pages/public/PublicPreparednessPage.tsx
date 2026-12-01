@@ -11,6 +11,7 @@ import type {
 } from '../../types';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import { MiniLocationMap } from '../../components/map/MiniLocationMap';
 import { ProvenanceBadge } from '../../components/shared/DataTrustBadges';
 import { EmergencyHotlineStrip } from '../../components/shared/EmergencyHotlineStrip';
@@ -497,28 +498,22 @@ export const PublicPreparednessPage: React.FC = () => {
               <label htmlFor={regionSelectId} className="block text-xs font-bold text-neutral-300">
                 Pilih Wilayah Pilot Terpantau
               </label>
-              <div className="relative">
-                <select
-                  id={regionSelectId}
-                  value={selectedRegionId}
-                  onChange={handleRegionChange}
-                  disabled={regionsLoading || analyzing}
-                  aria-label="Pilih wilayah pilot terpantau"
-                  className="w-full rounded-xl text-xs sm:text-sm px-3.5 py-2.5 transition-all outline-none border font-normal appearance-none cursor-pointer pr-10 bg-neutral-900 text-white border-neutral-700 focus:border-rose-500 focus:ring-1 focus:ring-rose-500 disabled:opacity-50"
-                >
-                  <option value="" disabled>-- Pilih Wilayah Pilot --</option>
-                  {regions.map((r) => (
-                    <option key={r.id} value={String(r.id)}>
-                      {r.name} ({r.code})
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-400">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
+              <CustomSelect
+                id={regionSelectId}
+                value={selectedRegionId}
+                placeholder="-- Pilih Wilayah Pilot --"
+                disabled={regionsLoading || analyzing}
+                onChange={(val) =>
+                  handleRegionChange({
+                    target: { value: val },
+                  } as React.ChangeEvent<HTMLSelectElement>)
+                }
+                buttonClassName="py-2.5 text-xs sm:text-sm"
+                options={regions.map((r) => ({
+                  value: String(r.id),
+                  label: `${r.name} (${r.code})`,
+                }))}
+              />
             </div>
 
             {/* Coordinates Manual Inputs */}

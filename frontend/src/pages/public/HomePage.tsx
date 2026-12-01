@@ -7,6 +7,7 @@ import { publicService } from '../../services/public-service';
 import { AnimatedCounter } from '../../components/shared/AnimatedCounter';
 import { ScrollWordTitle } from '../../components/shared/ScrollWordTitle';
 import { EmergencyHotlineStrip } from '../../components/shared/EmergencyHotlineStrip';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import type { RegionItem, LocationCheckResult } from '../../types';
 import type { HazardEventItem, PublicOverviewData } from '../../types/disaster';
 import {
@@ -1007,20 +1008,22 @@ export const HomePage: React.FC = () => {
                   <label htmlFor="select-pilot-region" className="sr-only">
                     Pilih Wilayah
                   </label>
-                  <select
+                  <CustomSelect
                     id="select-pilot-region"
                     value={selectedQuickRegion}
-                    onChange={handleRegionSelectCheck}
+                    placeholder="-- Pilih Wilayah / Kota Anda --"
                     disabled={isQuickChecking}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-700 bg-[#0d100f] text-xs text-white font-semibold outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
-                  >
-                    <option value="" className="bg-[#0d100f] text-white">-- Pilih Wilayah / Kota Anda --</option>
-                    {regions.map((r) => (
-                      <option key={r.id} value={r.id} className="bg-[#0d100f] text-white">
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) =>
+                      handleRegionSelectCheck({
+                        target: { value: val },
+                      } as React.ChangeEvent<HTMLSelectElement>)
+                    }
+                    buttonClassName="py-2.5 bg-[#0d100f] font-semibold"
+                    options={regions.map((r) => ({
+                      value: String(r.id),
+                      label: r.name,
+                    }))}
+                  />
                 </div>
               </div>
 

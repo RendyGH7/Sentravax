@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { PATHS } from '../../app/router/paths';
 import { publicService } from '../../services/public-service';
 import { ScrollWordTitle } from '../../components/shared/ScrollWordTitle';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import type { ShelterItem, ShelterDetail, FacilityType } from '../../types/shelter';
 import {
   Home,
@@ -209,19 +210,20 @@ export const PublicSheltersPage: React.FC = () => {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <select
+          <CustomSelect
             value={facilityTypeFilter}
-            onChange={(e) => setFacilityTypeFilter(e.target.value)}
-            className="text-xs rounded-xl border border-neutral-700 py-1.5 px-3 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-rose-500 focus:border-rose-500 transition-colors"
-          >
-            <option value="all">Semua Jenis Fasilitas</option>
-            <option value="assembly_point">Titik Kumpul Lapangan</option>
-            <option value="community_hall">Balai Warga / Aula</option>
-            <option value="stadium">Stadion Olahraga</option>
-            <option value="school">Gedung Sekolah / Kampus</option>
-            <option value="government_office">Kantor Pemerintah</option>
-            <option value="health_facility">Fasilitas Kesehatan</option>
-          </select>
+            onChange={(val) => setFacilityTypeFilter(val)}
+            className="min-w-[190px]"
+            options={[
+              { value: 'all', label: 'Semua Jenis Fasilitas' },
+              { value: 'assembly_point', label: 'Titik Kumpul Lapangan' },
+              { value: 'community_hall', label: 'Balai Warga / Aula' },
+              { value: 'stadium', label: 'Stadion Olahraga' },
+              { value: 'school', label: 'Gedung Sekolah / Kampus' },
+              { value: 'government_office', label: 'Kantor Pemerintah' },
+              { value: 'health_facility', label: 'Fasilitas Kesehatan' },
+            ]}
+          />
 
           <button
             type="button"
