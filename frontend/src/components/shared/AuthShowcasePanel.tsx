@@ -17,93 +17,93 @@ export const AuthShowcasePanel: React.FC<AuthShowcasePanelProps> = ({
       {/* Pure Abstract Geospatial & Topographic Vector Graphic (Zero Text) */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 720 540"
-        className="pointer-events-none absolute -left-24 -top-20 w-[720px] h-[540px] opacity-100"
+        viewBox="0 0 760 560"
+        className="pointer-events-none absolute -left-16 -top-36 w-[760px] h-[560px] opacity-100"
         fill="none"
       >
         <defs>
-          <radialGradient id="svxBgGlowPrimary" cx="42%" cy="48%" r="48%">
-            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.32" />
-            <stop offset="50%" stopColor="#BE123C" stopOpacity="0.12" />
+          <radialGradient id="svxBgGlowPrimary" cx="35%" cy="55%" r="45%">
+            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.26" />
+            <stop offset="50%" stopColor="#BE123C" stopOpacity="0.1" />
             <stop offset="100%" stopColor="#0d0f11" stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="svxBgGlowSecondary" cx="78%" cy="28%" r="36%">
+          <radialGradient id="svxBgGlowSecondary" cx="80%" cy="18%" r="34%">
             <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#0d0f11" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="svxArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.75" />
-            <stop offset="55%" stopColor="#FB7185" stopOpacity="0.35" />
+            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.7" />
+            <stop offset="55%" stopColor="#FB7185" stopOpacity="0.32" />
             <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.12" />
           </linearGradient>
         </defs>
 
         {/* Ambient Atmospheric Glows */}
-        <circle cx="310" cy="255" r="240" fill="url(#svxBgGlowPrimary)" />
-        <circle cx="545" cy="145" r="185" fill="url(#svxBgGlowSecondary)" />
+        <circle cx="270" cy="310" r="230" fill="url(#svxBgGlowPrimary)" />
+        <circle cx="605" cy="95" r="175" fill="url(#svxBgGlowSecondary)" />
 
         {/* Subtle Coordinate Grid Lines */}
-        <g stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="1">
-          <line x1="60" y1="90" x2="660" y2="90" />
-          <line x1="60" y1="180" x2="660" y2="180" />
-          <line x1="60" y1="270" x2="660" y2="270" />
-          <line x1="60" y1="360" x2="660" y2="360" />
-          <line x1="60" y1="450" x2="660" y2="450" />
-          <line x1="150" y1="40" x2="150" y2="500" />
-          <line x1="300" y1="40" x2="300" y2="500" />
-          <line x1="450" y1="40" x2="450" y2="500" />
-          <line x1="600" y1="40" x2="600" y2="500" />
+        <g stroke="#FFFFFF" strokeOpacity="0.08" strokeWidth="1">
+          <line x1="60" y1="90" x2="700" y2="90" />
+          <line x1="60" y1="180" x2="700" y2="180" />
+          <line x1="60" y1="270" x2="700" y2="270" />
+          <line x1="60" y1="360" x2="700" y2="360" />
+          <line x1="60" y1="450" x2="700" y2="450" />
+          <line x1="150" y1="30" x2="150" y2="510" />
+          <line x1="300" y1="30" x2="300" y2="510" />
+          <line x1="450" y1="30" x2="450" y2="510" />
+          <line x1="600" y1="30" x2="600" y2="510" />
         </g>
 
         {/* Flowing Topographic Contour Curves */}
         <path
-          d="M-20 390 C 120 260, 260 440, 420 270 C 530 155, 620 210, 730 110"
+          d="M-20 440 C 130 330, 280 490, 460 320 C 570 215, 650 245, 760 140"
           stroke="url(#svxArcGrad)"
           strokeWidth="1.8"
         />
         <path
-          d="M-20 430 C 140 310, 290 480, 460 300 C 570 185, 640 245, 730 155"
+          d="M-20 480 C 150 375, 310 520, 490 355 C 600 250, 670 285, 760 185"
           stroke="#F43F5E"
-          strokeOpacity="0.38"
+          strokeOpacity="0.34"
           strokeWidth="1.35"
           strokeDasharray="6 6"
         />
         <path
-          d="M10 330 C 170 190, 280 370, 430 210 C 520 115, 610 150, 710 65"
+          d="M20 120 C 180 40, 340 165, 510 75 C 600 28, 680 60, 755 20"
           stroke="#E5E7EB"
-          strokeOpacity="0.24"
+          strokeOpacity="0.2"
           strokeWidth="1.15"
         />
         <path
-          d="M40 165 C 185 85, 315 245, 480 120 C 565 55, 645 95, 725 35"
+          d="M60 155 C 210 90, 355 200, 520 110 C 610 62, 685 92, 755 52"
           stroke="#E5E7EB"
-          strokeOpacity="0.18"
+          strokeOpacity="0.14"
           strokeWidth="1"
           strokeDasharray="3 7"
         />
 
-        {/* Orbital Radar Rings */}
-        <circle cx="485" cy="185" r="54" stroke="#F43F5E" strokeOpacity="0.52" strokeWidth="1.35" />
-        <circle cx="485" cy="185" r="105" stroke="#F43F5E" strokeOpacity="0.32" strokeWidth="1.1" strokeDasharray="5 5" />
-        <circle cx="485" cy="185" r="165" stroke="#E5E7EB" strokeOpacity="0.2" strokeWidth="1" />
-        <circle cx="485" cy="185" r="225" stroke="#E5E7EB" strokeOpacity="0.12" strokeWidth="1" strokeDasharray="2 8" />
+        {/* Orbital Radar Rings (positioned in open upper-right space clear of headline) */}
+        <circle cx="605" cy="95" r="46" stroke="#F43F5E" strokeOpacity="0.52" strokeWidth="1.35" />
+        <circle cx="605" cy="95" r="90" stroke="#F43F5E" strokeOpacity="0.3" strokeWidth="1.1" strokeDasharray="5 5" />
+        <circle cx="605" cy="95" r="142" stroke="#E5E7EB" strokeOpacity="0.18" strokeWidth="1" />
+        <circle cx="605" cy="95" r="195" stroke="#E5E7EB" strokeOpacity="0.1" strokeWidth="1" strokeDasharray="2 8" />
 
         {/* Crosshair Axes */}
-        <path d="M485 110 V260 M410 185 H560" stroke="#F43F5E" strokeOpacity="0.36" strokeWidth="1.1" />
+        <path d="M605 28 V162 M538 95 H672" stroke="#F43F5E" strokeOpacity="0.4" strokeWidth="1.15" />
 
         {/* Telemetry Signal Nodes */}
-        <circle cx="485" cy="185" r="5.5" fill="#F43F5E" />
-        <circle cx="485" cy="185" r="13" stroke="#F43F5E" strokeOpacity="0.45" strokeWidth="1.5" />
-        <circle cx="380" cy="185" r="4" fill="#F59E0B" fillOpacity="0.9" />
-        <circle cx="556" cy="116" r="3.5" fill="#10B981" fillOpacity="0.9" />
-        <circle cx="292" cy="316" r="4" fill="#FB7185" fillOpacity="0.75" />
-        <circle cx="590" cy="272" r="3" fill="#E5E7EB" fillOpacity="0.55" />
+        <circle cx="605" cy="95" r="5" fill="#F43F5E" />
+        <circle cx="605" cy="95" r="12" stroke="#F43F5E" strokeOpacity="0.45" strokeWidth="1.5" />
+        <circle cx="515" cy="95" r="3.5" fill="#F59E0B" fillOpacity="0.9" />
+        <circle cx="668" cy="48" r="3.5" fill="#10B981" fillOpacity="0.9" />
+        <circle cx="485" cy="410" r="3.5" fill="#FB7185" fillOpacity="0.7" />
+        <circle cx="695" cy="182" r="3" fill="#E5E7EB" fillOpacity="0.55" />
 
         {/* Geometric Vector Connection Lines */}
         <path
-          d="M292 316 L380 185 L485 185 L556 116"
+          d="M515 95 L605 95 L668 48"
           stroke="#F43F5E"
-          strokeOpacity="0.28"
+          strokeOpacity="0.32"
           strokeWidth="1"
           strokeDasharray="3 4"
         />

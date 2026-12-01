@@ -117,7 +117,7 @@ export const PublicLayout: React.FC = () => {
   return (
     <SmoothScrollProvider>
       <ScrollToTopOnNav />
-      <div className="font-public min-h-screen flex flex-col bg-[#0d0f11] text-neutral-100 selection:bg-rose-500/30 selection:text-rose-300">
+      <div className={`font-public min-h-screen flex flex-col bg-[#0d0f11] text-neutral-100 selection:bg-rose-500/30 selection:text-rose-300 ${isAuthRoute ? 'lg:h-dvh lg:overflow-hidden' : ''}`}>
       {/* ========================================================================= */}
       {/* 1. PROFESSIONAL & ELEGANT FLOATING GLASSMORPHIC NAVBAR                    */}
       {/* ========================================================================= */}
@@ -420,7 +420,7 @@ export const PublicLayout: React.FC = () => {
       )}
 
       {/* Main Page Area */}
-      <main className={`flex-1 ${isHomeActive ? '' : 'pt-24 sm:pt-28'}`}>
+      <main className={`flex-1 ${isHomeActive || isAuthRoute ? '' : 'pt-24 sm:pt-28'}`}>
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}

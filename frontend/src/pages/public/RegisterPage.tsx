@@ -77,7 +77,7 @@ export const RegisterPage: React.FC = () => {
         />
 
         <div className="lg:col-span-5 w-full max-w-md mx-auto">
-          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
+          <div className="bg-[#121614]/45 backdrop-blur-xl backdrop-saturate-150 border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.14)] rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
           <div className="text-center">
             <SentravaxLogo size={40} className="mx-auto mb-2 shadow-sm" />
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">Registrasi Akun Warga</h1>
@@ -104,7 +104,7 @@ export const RegisterPage: React.FC = () => {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Nama Lengkap Anda"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f] border border-neutral-700 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f]/50 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                 />
               </div>
             </div>
@@ -119,7 +119,7 @@ export const RegisterPage: React.FC = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@email.com"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f] border border-neutral-700 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f]/50 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                 />
               </div>
             </div>
@@ -133,7 +133,7 @@ export const RegisterPage: React.FC = () => {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="08123456789"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f] border border-neutral-700 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f]/50 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                 />
               </div>
             </div>
@@ -149,7 +149,7 @@ export const RegisterPage: React.FC = () => {
                   placeholder="Minimal 8 karakter"
                   required
                   minLength={8}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f] border border-neutral-700 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f]/50 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                 />
               </div>
             </div>
@@ -166,7 +166,7 @@ export const RegisterPage: React.FC = () => {
             </div>
           </form>
 
-            <div className="text-center text-xs text-neutral-300 pt-3 border-t border-neutral-800">
+            <div className="text-center text-xs text-neutral-300 pt-3 border-t border-white/10">
               Sudah memiliki akun terdaftar?{' '}
               <Link to={PATHS.PUBLIC.LOGIN} className="text-rose-400 hover:text-rose-300 font-bold hover:underline transition-colors">
                 Masuk disini

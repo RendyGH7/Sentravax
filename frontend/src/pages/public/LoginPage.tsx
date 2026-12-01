@@ -99,7 +99,7 @@ export const LoginPage: React.FC = () => {
 
         {/* Right Column: Sleek Login Form Card */}
         <div className="lg:col-span-5 w-full max-w-md mx-auto">
-          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
+          <div className="bg-[#121614]/45 backdrop-blur-xl backdrop-saturate-150 border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.14)] rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
             {/* Form Header */}
             <div className="text-center">
               <SentravaxLogo size={40} className="mx-auto mb-2 shadow-sm" />
@@ -111,7 +111,7 @@ export const LoginPage: React.FC = () => {
 
             {/* Development Quick Fill Presets (excluded from production builds) */}
             {isDemoPresetsEnabled && (
-              <div className="p-3.5 rounded-2xl bg-[#0d100f] border border-neutral-800 space-y-2.5">
+              <div className="p-3.5 rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/10 space-y-2.5">
                 <div className="flex items-center text-[11px] font-mono text-neutral-300">
                   <span className="flex items-center gap-1.5 font-bold text-white">
                     <KeyRound className="w-3.5 h-3.5 text-amber-400" /> Akun Pengujian Development:
@@ -121,21 +121,21 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleSelectDevAccount('user@sentravax.id')}
-                    className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-neutral-100 font-bold transition-colors cursor-pointer text-center"
+                    className="px-2.5 py-2 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/10 text-neutral-100 font-bold transition-colors cursor-pointer text-center"
                   >
                     Warga
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectDevAccount('intelligence@sentravax.go.id')}
-                    className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-amber-300 font-bold transition-colors cursor-pointer text-center"
+                    className="px-2.5 py-2 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/10 text-amber-300 font-bold transition-colors cursor-pointer text-center"
                   >
                     Intelijen
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectDevAccount('admin@sentravax.go.id')}
-                    className="px-2.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-blue-300 font-bold transition-colors cursor-pointer text-center"
+                    className="px-2.5 py-2 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/10 text-blue-300 font-bold transition-colors cursor-pointer text-center"
                   >
                     Admin
                   </button>
@@ -161,7 +161,7 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@email.com"
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f] border border-neutral-700 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f]/50 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                   />
                 </div>
               </div>
@@ -181,7 +181,7 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f] border border-neutral-700 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0d100f]/50 backdrop-blur-sm border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 transition-colors font-medium"
                   />
                 </div>
               </div>
@@ -198,7 +198,7 @@ export const LoginPage: React.FC = () => {
               </div>
             </form>
 
-            <div className="text-center text-xs text-neutral-300 pt-3 border-t border-neutral-800">
+            <div className="text-center text-xs text-neutral-300 pt-3 border-t border-white/10">
               Belum punya akun warga?{' '}
               <Link to={PATHS.PUBLIC.REGISTER} className="text-rose-400 hover:text-rose-300 font-bold hover:underline transition-colors">
                 Daftar akun warga baru
