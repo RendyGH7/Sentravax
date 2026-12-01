@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import L from 'leaflet';
 import './map.css';
 import { cn } from '../../lib/utils';
+import { PATHS } from '../../app/router/paths';
 import { publicService } from '../../services/public-service';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { isRequestCanceled } from '../../hooks/useLatestRequest';
@@ -11,7 +14,7 @@ import { Button, type UITheme } from '../ui/Button';
 import { MapControls } from './MapControls';
 import { MapFilters, type FilterItem } from './MapFilters';
 import { MapLegend } from './MapLegend';
-import { createMapPopupHtml, formatEventDate, getEventProvenance } from './MapPopup';
+import { formatEventDate, getEventProvenance } from './MapPopup';
 import { createMarkerIcon } from './map-icons';
 import {
   INDONESIA_CENTER,
@@ -24,9 +27,9 @@ import {
   BASEMAP_STYLES,
   type BasemapStyle,
 } from './map-config';
-import { AlertCircle, RefreshCw, Layers, ChevronRight, MapPin, Shield } from 'lucide-react';
+import { AlertCircle, RefreshCw, Layers, ChevronRight, MapPin, Shield, X, Phone, Navigation, Clock } from 'lucide-react';
 import type { ShelterItem } from '../../types/shelter';
-import { createShelterMarkerIcon, createShelterPopupHtml } from './shelter-map-utils';
+import { createShelterMarkerIcon } from './shelter-map-utils';
 
 export interface DisasterMapProps {
   theme?: UITheme;
@@ -101,6 +104,18 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
   const [isListOpen, setIsListOpen] = useState<boolean>(false);
   const [currentBasemap, setCurrentBasemap] = useState<BasemapStyle>('osm');
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState<boolean>(false);
+  const [activeModalItem, setActiveModalItem] = useState<
+    { type: 'hazard'; feature: GeoJsonPointFeature } | { type: 'shelter'; shelter: ShelterItem } | null
+  >(null);
+
+  useEffect(() => {
+    if (!activeModalItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveModalItem(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeModalItem]);
 
   const handleSelectBasemap = (style: BasemapStyle) => {
     setCurrentBasemap(style);
@@ -485,32 +500,11 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
         alt: `${feature.properties.hazard_name || 'Bencana'}: ${feature.properties.title || ''}`,
       });
 
-      // Bind accessible popup
-      const popupHtml = createMapPopupHtml(feature, theme);
-      marker.bindPopup(popupHtml, {
-        maxWidth: 320,
-        minWidth: 260,
-        className: 'sentravax-custom-popup',
-      });
-
-      // Marker click interaction
+      // Marker click opens screen-level modal instead of cramped in-map Leaflet popup
       marker.on('click', () => {
+        setActiveModalItem({ type: 'hazard', feature });
         if (onSelectEvent) {
           onSelectEvent(eventId);
-        }
-      });
-
-      // Popup DOM event delegation for action button
-      marker.on('popupopen', (e) => {
-        const popupElement = e.popup.getElement();
-        const actionBtn = popupElement?.querySelector<HTMLButtonElement>('.sentravax-popup-action-btn');
-        if (actionBtn) {
-          actionBtn.onclick = () => {
-            map.flyTo([lat, lon], Math.max(map.getZoom(), 8), { duration: 1 });
-            if (onSelectEvent) {
-              onSelectEvent(eventId);
-            }
-          };
         }
       });
 
@@ -528,7 +522,6 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
       mapInstanceRef.current.flyTo(latLng, Math.max(mapInstanceRef.current.getZoom(), 8), {
         duration: 1,
       });
-      marker.openPopup();
     }
   }, [selectedEventId]);
 
@@ -569,11 +562,8 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
         zIndexOffset: 500,
       });
 
-      const popupHtml = createShelterPopupHtml(shelter, theme, shelter.distance_km);
-      marker.bindPopup(popupHtml, {
-        maxWidth: 340,
-        minWidth: 280,
-        className: 'sentravax-shelter-popup',
+      marker.on('click', () => {
+        setActiveModalItem({ type: 'shelter', shelter });
       });
 
       sheltersGroup.addLayer(marker);
@@ -602,10 +592,7 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
     const [lon, lat] = feature.geometry.coordinates;
     const eventId = feature.properties.id as number;
     mapInstanceRef.current?.flyTo([lat, lon], 9, { duration: 1 });
-    const marker = markerMapRef.current.get(eventId);
-    if (marker) {
-      marker.openPopup();
-    }
+    setActiveModalItem({ type: 'hazard', feature });
     if (onSelectEvent) {
       onSelectEvent(eventId);
     }
@@ -877,6 +864,213 @@ export const DisasterMap: React.FC<DisasterMapProps> = ({
           </div>
         </div>
       )}
+
+      {/* 9. Screen-level Marker Detail Modal (replaces cramped in-map Leaflet popup) */}
+      {activeModalItem &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs"
+            onClick={() => setActiveModalItem(null)}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div
+              className="w-full sm:max-w-md max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[#121614] border border-neutral-800 text-neutral-100 shadow-2xl p-5 sm:p-6 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {activeModalItem.type === 'hazard' ? (
+                (() => {
+                  const { feature } = activeModalItem;
+                  const props = feature.properties;
+                  const [lon, lat] = feature.geometry.coordinates;
+                  const sevCfg =
+                    SEVERITY_CONFIGS[(props.severity || 'moderate') as keyof typeof SEVERITY_CONFIGS] ||
+                    SEVERITY_CONFIGS.moderate;
+                  const provenance = getEventProvenance(feature);
+                  const descriptionText = typeof props.description === 'string' ? props.description : null;
+                  const regionLabel = typeof props.region_name === 'string' && props.region_name ? props.region_name : 'Wilayah Nasional';
+                  const occurredAtStr = typeof props.occurred_at === 'string' ? props.occurred_at : undefined;
+                  return (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                            <span
+                              className="px-2.5 py-0.5 rounded-full text-white"
+                              style={{ backgroundColor: sevCfg.color }}
+                            >
+                              {sevCfg.label}
+                            </span>
+                            <span className="text-rose-400 uppercase tracking-wider">
+                              {props.hazard_name || 'Bencana'}
+                            </span>
+                          </div>
+                          <h3 className="text-base font-bold text-white leading-snug">{props.title}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveModalItem(null)}
+                          className="p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors shrink-0"
+                          aria-label="Tutup detail kejadian"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {descriptionText && (
+                        <p className="text-xs text-neutral-300 leading-relaxed">{descriptionText}</p>
+                      )}
+
+                      <div className="p-3.5 rounded-xl bg-neutral-900/80 border border-neutral-800 space-y-2 text-xs text-neutral-300">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                          <span>{regionLabel}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                          <span>{formatEventDate(occurredAtStr)}</span>
+                        </div>
+                        <div className="text-[11px] font-mono text-neutral-400">
+                          Sumber: {provenance.sourceName} · [{lat.toFixed(4)}, {lon.toFixed(4)}]
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            mapInstanceRef.current?.flyTo([lat, lon], Math.max(mapInstanceRef.current.getZoom(), 9), {
+                              duration: 0.9,
+                            });
+                            setActiveModalItem(null);
+                          }}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-neutral-200 transition-colors"
+                        >
+                          <Navigation className="w-3.5 h-3.5 text-rose-400" />
+                          <span>Fokus di Peta</span>
+                        </button>
+                        <Link
+                          to={PATHS.PUBLIC.DISASTER_DETAIL.replace(':id', String(props.id))}
+                          onClick={() => setActiveModalItem(null)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-xs font-bold text-white transition-colors"
+                        >
+                          <span>Detail Kejadian</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </>
+                  );
+                })()
+              ) : (
+                (() => {
+                  const { shelter } = activeModalItem;
+                  const cap = shelter.capacity ?? 0;
+                  const occupancyPct =
+                    cap > 0 ? Math.min(100, Math.round((shelter.current_occupancy / cap) * 100)) : 0;
+                  const routeInfo = shelter.evacuation_route_info;
+                  return (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/60">
+                              Shelter Resmi
+                            </span>
+                            {shelter.facility_type && (
+                              <span className="text-neutral-400">{shelter.facility_type}</span>
+                            )}
+                          </div>
+                          <h3 className="text-base font-bold text-white leading-snug">{shelter.name}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveModalItem(null)}
+                          className="p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors shrink-0"
+                          aria-label="Tutup detail shelter"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {shelter.address && (
+                        <p className="text-xs text-neutral-300 flex items-start gap-2">
+                          <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                          <span>{shelter.address}</span>
+                        </p>
+                      )}
+
+                      <div className="p-3.5 rounded-xl bg-neutral-900/80 border border-neutral-800 space-y-2 text-xs">
+                        <div className="flex items-center justify-between text-neutral-300">
+                          <span>Kapasitas Terisi</span>
+                          <span className="font-mono font-bold text-white">
+                            {shelter.current_occupancy} / {shelter.capacity} ({occupancyPct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-neutral-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all"
+                            style={{ width: `${occupancyPct}%` }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+                          {shelter.wheelchair_accessible && (
+                            <span className="px-2 py-0.5 rounded-lg bg-neutral-800 text-neutral-200">
+                              Akses Kursi Roda
+                            </span>
+                          )}
+                          {shelter.elderly_friendly && (
+                            <span className="px-2 py-0.5 rounded-lg bg-neutral-800 text-neutral-200">
+                              Ramah Lansia
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {(routeInfo?.has_official_route || routeInfo?.corridor_name || routeInfo?.safety_guidance) && (
+                        <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-800/50 space-y-1 text-xs">
+                          <div className="font-bold text-emerald-300">Rute Evakuasi Resmi</div>
+                          {routeInfo.corridor_name && (
+                            <div className="text-neutral-200">
+                              <span className="text-neutral-400">Koridor: </span>
+                              {routeInfo.corridor_name}
+                            </div>
+                          )}
+                          {routeInfo.safety_guidance && (
+                            <p className="text-neutral-300 italic">{routeInfo.safety_guidance}</p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-neutral-400">
+                        {shelter.contact_phone ? (
+                          <a
+                            href={`tel:${shelter.contact_phone}`}
+                            className="inline-flex items-center gap-1.5 text-rose-400 hover:text-rose-300 font-bold"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>{shelter.contact_phone}</span>
+                          </a>
+                        ) : (
+                          <span>Posko Resmi Terverifikasi</span>
+                        )}
+                        <Link
+                          to={PATHS.PUBLIC.SHELTERS}
+                          onClick={() => setActiveModalItem(null)}
+                          className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-bold"
+                        >
+                          <Shield className="w-3.5 h-3.5" />
+                          <span>Direktori Shelter</span>
+                        </Link>
+                      </div>
+                    </>
+                  );
+                })()
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
