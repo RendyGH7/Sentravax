@@ -75,7 +75,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center pt-24 sm:pt-28 pb-12 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#0d0f11] text-white">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden relative flex items-center justify-center pt-20 sm:pt-24 pb-6 px-4 sm:px-6 lg:px-12 overflow-x-hidden bg-[#0d0f11] text-white">
       {/* Background Cinematic Atmosphere: Atmospheric Earth Telemetry */}
       <img
         src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=85&w=2560"
@@ -99,11 +99,11 @@ export const LoginPage: React.FC = () => {
 
         {/* Right Column: Sleek Login Form Card */}
         <div className="lg:col-span-5 w-full max-w-md mx-auto">
-          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 relative overflow-hidden">
+          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
             {/* Form Header */}
             <div className="text-center">
-              <SentravaxLogo size={48} className="mx-auto mb-3 shadow-sm" />
-              <h2 className="text-2xl font-black text-white tracking-tight">Masuk ke SENTRAVAX</h2>
+              <SentravaxLogo size={40} className="mx-auto mb-2 shadow-sm" />
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Masuk ke SENTRAVAX</h2>
               <p className="text-xs text-neutral-300 mt-1 leading-relaxed">
                 Akses terintegrasi portal warga, konsol admin, dan intelijen geospasial.
               </p>

@@ -55,7 +55,7 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center pt-24 sm:pt-28 pb-12 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#0d0f11] text-white">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden relative flex items-center justify-center pt-20 sm:pt-24 pb-6 px-4 sm:px-6 lg:px-12 overflow-x-hidden bg-[#0d0f11] text-white">
       {/* Background Cinematic Atmosphere */}
       <img
         src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=85&w=2560"
@@ -77,10 +77,10 @@ export const RegisterPage: React.FC = () => {
         />
 
         <div className="lg:col-span-5 w-full max-w-md mx-auto">
-          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 relative overflow-hidden">
+          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
           <div className="text-center">
-            <SentravaxLogo size={48} className="mx-auto mb-3 shadow-sm" />
-            <h1 className="text-2xl font-black text-white tracking-tight">Registrasi Akun Warga</h1>
+            <SentravaxLogo size={40} className="mx-auto mb-2 shadow-sm" />
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">Registrasi Akun Warga</h1>
             <p className="text-xs text-neutral-300 mt-1 leading-relaxed">
               Bergabung dengan jaringan pelaporan mandiri dan kesiapsiagaan bencana SENTRAVAX.
             </p>
@@ -93,7 +93,7 @@ export const RegisterPage: React.FC = () => {
             />
           )}
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-3" onSubmit={handleSubmit}>
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-neutral-200">Nama Lengkap</label>
               <div className="relative">
@@ -154,11 +154,11 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 <span>{isSubmitting ? 'Mendaftarkan Akun...' : 'Daftar Akun Warga'}</span>
                 <ArrowRight className="w-4 h-4 text-white" />
