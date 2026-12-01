@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { ErrorMessage } from '../../components/shared/ErrorMessage';
 import { SentravaxLogo } from '../../components/shared/SentravaxLogo';
+import { AuthShowcasePanel } from '../../components/shared/AuthShowcasePanel';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -74,7 +75,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 sm:p-6 lg:p-12 overflow-hidden bg-[#0d0f11] text-white">
+    <div className="min-h-screen relative flex items-center justify-center pt-24 sm:pt-28 pb-12 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#0d0f11] text-white">
       {/* Background Cinematic Atmosphere: Atmospheric Earth Telemetry */}
       <img
         src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=85&w=2560"
@@ -83,26 +84,18 @@ export const LoginPage: React.FC = () => {
         loading="eager"
       />
 
-      {/* Theme-aware atmospheric gradient overlay */}
-      <div className="absolute inset-0 bg-[#F9FAFB]/92 dark:bg-black/90 pointer-events-none" />
+      {/* Public dark theme gradient overlay (#0d0f11) */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0d0f11]/85 via-[#0d0f11]/70 to-[#0d0f11]/95 pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-rose-500/12 via-transparent to-transparent pointer-events-none" />
 
       {/* Main Container: Split Two-Column Grid */}
-      <div className="max-w-6xl w-full mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-        {/* Left Column: Monumental Headline */}
-        <div className="hidden lg:flex lg:col-span-7 flex-col justify-center space-y-6 select-none">
-          {/* Monumental Headline */}
-          <div className="space-y-3">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.12]">
-              Satu Akses Terpadu.
-              <span className="block mt-2 text-rose-400">
-                Kesiapsiagaan Cepat Menyelamatkan Jiwa.
-              </span>
-            </h1>
-            <p className="text-sm text-neutral-300 leading-relaxed max-w-xl font-normal">
-              Platform terintegrasi yang menghubungkan telemetri sensor multi-ancaman BMKG, BNPB, dan PVMBG dengan jutaan keluarga di 34 provinsi Indonesia.
-            </p>
-          </div>
-        </div>
+      <div className="max-w-6xl w-full mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Left Column: Telemetry Graphic & Capability Showcase */}
+        <AuthShowcasePanel
+          titleLine1="Satu Akses Terpadu."
+          titleHighlight="Kesiapsiagaan Cepat Menyelamatkan Jiwa."
+          subtitle="Platform terintegrasi yang menghubungkan telemetri sensor multi-ancaman BMKG, BNPB, dan PVMBG dengan keluarga di 34 provinsi Indonesia."
+        />
 
         {/* Right Column: Sleek Login Form Card */}
         <div className="lg:col-span-5 w-full max-w-md mx-auto">
@@ -119,12 +112,9 @@ export const LoginPage: React.FC = () => {
             {/* Development Quick Fill Presets (excluded from production builds) */}
             {isDemoPresetsEnabled && (
               <div className="p-3.5 rounded-2xl bg-[#0d100f] border border-neutral-800 space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-300">
+                <div className="flex items-center text-[11px] font-mono text-neutral-300">
                   <span className="flex items-center gap-1.5 font-bold text-white">
                     <KeyRound className="w-3.5 h-3.5 text-amber-400" /> Akun Pengujian Development:
-                  </span>
-                  <span className="text-[10px] text-amber-400 font-bold bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-700">
-                    1-KLIK
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-xs">

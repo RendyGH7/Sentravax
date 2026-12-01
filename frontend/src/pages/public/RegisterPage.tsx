@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { ErrorMessage } from '../../components/shared/ErrorMessage';
 import { SentravaxLogo } from '../../components/shared/SentravaxLogo';
+import { AuthShowcasePanel } from '../../components/shared/AuthShowcasePanel';
 
 export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -54,20 +55,29 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 sm:p-6 lg:p-12 overflow-hidden bg-[#0d0f11] text-white">
+    <div className="min-h-screen relative flex items-center justify-center pt-24 sm:pt-28 pb-12 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#0d0f11] text-white">
       {/* Background Cinematic Atmosphere */}
       <img
         src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=85&w=2560"
         alt="Atmospheric Satellite Earth & Sensor Telemetry Network"
-        className="absolute inset-0 w-full h-full object-cover object-center opacity-25 scale-105 pointer-events-none select-none"
+        className="absolute inset-0 w-full h-full object-cover object-center opacity-30 scale-105 pointer-events-none select-none"
         loading="eager"
       />
 
-      {/* Theme-aware atmospheric gradient overlay */}
-      <div className="absolute inset-0 bg-[#F9FAFB]/92 dark:bg-black/90 pointer-events-none" />
+      {/* Public dark theme gradient overlay (#0d0f11) */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0d0f11]/85 via-[#0d0f11]/70 to-[#0d0f11]/95 pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-rose-500/12 via-transparent to-transparent pointer-events-none" />
 
-      <div className="max-w-md w-full relative z-10">
-        <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 relative overflow-hidden">
+      <div className="max-w-6xl w-full mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <AuthShowcasePanel
+          badge="PORTAL WARGA SIAGA BENCANA"
+          titleLine1="Bergabung Sekarang."
+          titleHighlight="Pantau Wilayah & Siaga Bersama Keluarga."
+          subtitle="Daftarkan akun warga untuk menyimpan wilayah pantauan, menyinkronkan Tas Siaga 72 Jam, dan melacak laporan darurat Anda."
+        />
+
+        <div className="lg:col-span-5 w-full max-w-md mx-auto">
+          <div className="bg-[#121614] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 relative overflow-hidden">
           <div className="text-center">
             <SentravaxLogo size={48} className="mx-auto mb-3 shadow-sm" />
             <h1 className="text-2xl font-black text-white tracking-tight">Registrasi Akun Warga</h1>
@@ -156,11 +166,12 @@ export const RegisterPage: React.FC = () => {
             </div>
           </form>
 
-          <div className="text-center text-xs text-neutral-300 pt-3 border-t border-neutral-800">
-            Sudah memiliki akun terdaftar?{' '}
-            <Link to={PATHS.PUBLIC.LOGIN} className="text-rose-400 hover:text-rose-300 font-bold hover:underline transition-colors">
-              Masuk disini
-            </Link>
+            <div className="text-center text-xs text-neutral-300 pt-3 border-t border-neutral-800">
+              Sudah memiliki akun terdaftar?{' '}
+              <Link to={PATHS.PUBLIC.LOGIN} className="text-rose-400 hover:text-rose-300 font-bold hover:underline transition-colors">
+                Masuk disini
+              </Link>
+            </div>
           </div>
         </div>
       </div>

@@ -99,6 +99,12 @@ export const PublicLayout: React.FC = () => {
   const isSiagaActive = location.pathname.startsWith(PATHS.PUBLIC.PREPAREDNESS);
   const isShelterActive = location.pathname.startsWith(PATHS.PUBLIC.SHELTERS);
   const isEducationActive = location.pathname.startsWith(PATHS.PUBLIC.EDUCATION);
+  const isAuthRoute = [
+    PATHS.PUBLIC.LOGIN,
+    PATHS.PUBLIC.REGISTER,
+    PATHS.PUBLIC.FORGOT_PASSWORD,
+    PATHS.PUBLIC.RESET_PASSWORD,
+  ].some((p) => location.pathname.startsWith(p));
 
   const navLinks = [
     { label: 'Beranda', to: PATHS.PUBLIC.HOME, active: isHomeActive },
@@ -431,6 +437,7 @@ export const PublicLayout: React.FC = () => {
       {/* ========================================================================= */}
       {/* 3. PUBLIC FOOTER WITH APP STORE & PLAY STORE DOWNLOAD BADGES              */}
       {/* ========================================================================= */}
+      {!isAuthRoute && (
       <motion.footer
         initial={{ opacity: 0 }}
         whileInView={{ opacity: 1 }}
@@ -490,6 +497,7 @@ export const PublicLayout: React.FC = () => {
           </div>
         </div>
       </motion.footer>
+      )}
     </div>
     </SmoothScrollProvider>
   );
