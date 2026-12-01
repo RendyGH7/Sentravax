@@ -40,6 +40,7 @@ import type {
   PublicOverviewData,
 } from '../../types/disaster';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import { DisasterMap } from '../../components/map/DisasterMap';
 
 // Safe date formatter for Indonesian locale (WIB)
@@ -585,21 +586,21 @@ export const PublicDisastersPage: React.FC = () => {
               <label htmlFor="select-severity" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Tingkat Keparahan
               </label>
-              <select
+              <CustomSelect
                 id="select-severity"
                 value={selectedSeverity}
-                onChange={(e) => {
-                  setSelectedSeverity(e.target.value);
+                onChange={(val) => {
+                  setSelectedSeverity(val);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-rose-500"
-              >
-                <option value="all">Semua Keparahan</option>
-                <option value="low">Rendah (Low / Minor)</option>
-                <option value="medium">Sedang (Moderate)</option>
-                <option value="high">Tinggi (High / Severe)</option>
-                <option value="extreme">Ekstrem (Critical)</option>
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Keparahan' },
+                  { value: 'low', label: 'Rendah (Low / Minor)' },
+                  { value: 'medium', label: 'Sedang (Moderate)' },
+                  { value: 'high', label: 'Tinggi (High / Severe)' },
+                  { value: 'extreme', label: 'Ekstrem (Critical)' },
+                ]}
+              />
             </div>
 
             {/* Status Filter */}
@@ -607,20 +608,20 @@ export const PublicDisastersPage: React.FC = () => {
               <label htmlFor="select-status" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Status Operasional
               </label>
-              <select
+              <CustomSelect
                 id="select-status"
                 value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
+                onChange={(val) => {
+                  setSelectedStatus(val);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-rose-500"
-              >
-                <option value="all">Semua Status</option>
-                <option value="active">Aktif (Tanggap Darurat)</option>
-                <option value="contained">Terkendali</option>
-                <option value="resolved">Selesai</option>
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Status' },
+                  { value: 'active', label: 'Aktif (Tanggap Darurat)' },
+                  { value: 'contained', label: 'Terkendali' },
+                  { value: 'resolved', label: 'Selesai' },
+                ]}
+              />
             </div>
 
             {/* Region Filter */}
@@ -628,23 +629,19 @@ export const PublicDisastersPage: React.FC = () => {
               <label htmlFor="select-region" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Wilayah Pantau
               </label>
-              <select
+              <CustomSelect
                 id="select-region"
                 value={selectedRegion}
-                onChange={(e) => {
-                  setSelectedRegion(e.target.value);
+                onChange={(val) => {
+                  setSelectedRegion(val);
                   setCurrentPage(1);
                 }}
                 disabled={isOptionsLoading}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-rose-500 disabled:opacity-50"
-              >
-                <option value="all">Semua Wilayah</option>
-                {regions.map((reg) => (
-                  <option key={reg.id} value={String(reg.id)}>
-                    {reg.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Wilayah' },
+                  ...regions.map((reg) => ({ value: String(reg.id), label: reg.name })),
+                ]}
+              />
             </div>
 
             {/* Sort Options */}
@@ -652,11 +649,11 @@ export const PublicDisastersPage: React.FC = () => {
               <label htmlFor="select-sort" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Urutkan Berdasarkan
               </label>
-              <select
+              <CustomSelect
                 id="select-sort"
                 value={`${sortBy}:${sortOrder}`}
-                onChange={(e) => {
-                  const [by, order] = e.target.value.split(':') as [
+                onChange={(val) => {
+                  const [by, order] = val.split(':') as [
                     'occurred_at' | 'severity' | 'title',
                     'desc' | 'asc'
                   ];
@@ -664,13 +661,13 @@ export const PublicDisastersPage: React.FC = () => {
                   setSortOrder(order);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-rose-500"
-              >
-                <option value="occurred_at:desc">Waktu Terbaru</option>
-                <option value="occurred_at:asc">Waktu Terlama (Historis)</option>
-                <option value="severity:desc">Keparahan Tertinggi</option>
-                <option value="title:asc">Nama Kejadian (A-Z)</option>
-              </select>
+                options={[
+                  { value: 'occurred_at:desc', label: 'Waktu Terbaru' },
+                  { value: 'occurred_at:asc', label: 'Waktu Terlama (Historis)' },
+                  { value: 'severity:desc', label: 'Keparahan Tertinggi' },
+                  { value: 'title:asc', label: 'Nama Kejadian (A-Z)' },
+                ]}
+              />
             </div>
 
             {/* Reset Filters Action */}

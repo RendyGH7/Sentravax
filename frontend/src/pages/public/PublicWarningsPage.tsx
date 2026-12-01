@@ -38,6 +38,7 @@ import type {
   AlertStatus,
 } from '../../types/disaster';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 
 // Safe date formatter for Indonesian locale (WIB)
 function formatAlertDate(dateStr?: string | null): string {
@@ -484,20 +485,20 @@ export const PublicWarningsPage: React.FC = () => {
               <label htmlFor="select-broadcast" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Cakupan Siaran
               </label>
-              <select
+              <CustomSelect
                 id="select-broadcast"
                 value={selectedBroadcastLevel}
-                onChange={(e) => {
-                  setSelectedBroadcastLevel(e.target.value);
+                onChange={(val) => {
+                  setSelectedBroadcastLevel(val);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
-              >
-                <option value="all">Semua Cakupan</option>
-                <option value="national">Nasional (National)</option>
-                <option value="regional">Regional (Provinsi / DAS)</option>
-                <option value="local">Lokal (Kabupaten / Kota)</option>
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Cakupan' },
+                  { value: 'national', label: 'Nasional (National)' },
+                  { value: 'regional', label: 'Regional (Provinsi / DAS)' },
+                  { value: 'local', label: 'Lokal (Kabupaten / Kota)' },
+                ]}
+              />
             </div>
 
             {/* Alert Class Filter */}
@@ -505,19 +506,19 @@ export const PublicWarningsPage: React.FC = () => {
               <label htmlFor="select-class" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Klasifikasi
               </label>
-              <select
+              <CustomSelect
                 id="select-class"
                 value={selectedAlertClass}
-                onChange={(e) => {
-                  setSelectedAlertClass(e.target.value);
+                onChange={(val) => {
+                  setSelectedAlertClass(val);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
-              >
-                <option value="all">Semua Klasifikasi</option>
-                <option value="official_warning">Peringatan Resmi Otoritas</option>
-                <option value="platform_advisory">Advisori Platform</option>
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Klasifikasi' },
+                  { value: 'official_warning', label: 'Peringatan Resmi Otoritas' },
+                  { value: 'platform_advisory', label: 'Advisori Platform' },
+                ]}
+              />
             </div>
 
             {/* Status Filter */}
@@ -525,20 +526,20 @@ export const PublicWarningsPage: React.FC = () => {
               <label htmlFor="select-status" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Status Operasional
               </label>
-              <select
+              <CustomSelect
                 id="select-status"
                 value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
+                onChange={(val) => {
+                  setSelectedStatus(val);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
-              >
-                <option value="active">Aktif (Berlaku)</option>
-                <option value="expired">Berakhir</option>
-                <option value="cancelled">Dibatalkan</option>
-                <option value="all">Semua Status</option>
-              </select>
+                options={[
+                  { value: 'active', label: 'Aktif (Berlaku)' },
+                  { value: 'expired', label: 'Berakhir' },
+                  { value: 'cancelled', label: 'Dibatalkan' },
+                  { value: 'all', label: 'Semua Status' },
+                ]}
+              />
             </div>
 
             {/* Region Filter */}
@@ -546,23 +547,19 @@ export const PublicWarningsPage: React.FC = () => {
               <label htmlFor="select-region" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Wilayah Terdampak
               </label>
-              <select
+              <CustomSelect
                 id="select-region"
                 value={selectedRegion}
-                onChange={(e) => {
-                  setSelectedRegion(e.target.value);
+                onChange={(val) => {
+                  setSelectedRegion(val);
                   setCurrentPage(1);
                 }}
                 disabled={isOptionsLoading}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:opacity-50"
-              >
-                <option value="all">Semua Wilayah</option>
-                {regions.map((reg) => (
-                  <option key={reg.id} value={String(reg.id)}>
-                    {reg.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Wilayah' },
+                  ...regions.map((reg) => ({ value: String(reg.id), label: reg.name })),
+                ]}
+              />
             </div>
 
             {/* Sort Options */}
@@ -570,21 +567,21 @@ export const PublicWarningsPage: React.FC = () => {
               <label htmlFor="select-sort" className="block text-[11px] font-semibold text-neutral-400 mb-1">
                 Urutkan
               </label>
-              <select
+              <CustomSelect
                 id="select-sort"
                 value={`${sortBy}:${sortOrder}`}
-                onChange={(e) => {
-                  const [by, order] = e.target.value.split(':') as ['starts_at' | 'title', 'desc' | 'asc'];
+                onChange={(val) => {
+                  const [by, order] = val.split(':') as ['starts_at' | 'title', 'desc' | 'asc'];
                   setSortBy(by);
                   setSortOrder(order);
                   setCurrentPage(1);
                 }}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
-              >
-                <option value="starts_at:desc">Waktu Mulai Terbaru</option>
-                <option value="starts_at:asc">Waktu Mulai Terlama</option>
-                <option value="title:asc">Judul (A-Z)</option>
-              </select>
+                options={[
+                  { value: 'starts_at:desc', label: 'Waktu Mulai Terbaru' },
+                  { value: 'starts_at:asc', label: 'Waktu Mulai Terlama' },
+                  { value: 'title:asc', label: 'Judul (A-Z)' },
+                ]}
+              />
             </div>
 
             {/* Reset Filters Action */}
