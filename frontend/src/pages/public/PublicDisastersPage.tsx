@@ -340,13 +340,9 @@ export const PublicDisastersPage: React.FC = () => {
     }, 100);
   };
 
-  // When marker is selected from map
+  // When marker is selected from map (keep user's scroll position at the map)
   const handleMapSelectEvent = (eventId: number) => {
     setSelectedEventId(eventId);
-    const cardEl = cardRefs.current.get(eventId);
-    if (cardEl) {
-      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
   };
 
   return (
