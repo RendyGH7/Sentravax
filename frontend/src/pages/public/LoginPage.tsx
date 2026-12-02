@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { PATHS } from '../../app/router/paths';
 import { useAuth } from '../../app/context/useAuth';
-import { Lock, Mail, ArrowRight, KeyRound } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ArrowLeft, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { ErrorMessage } from '../../components/shared/ErrorMessage';
@@ -75,7 +75,14 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden relative flex items-center justify-center pt-20 sm:pt-24 pb-6 px-4 sm:px-6 lg:px-12 overflow-x-hidden bg-[#0d0f11] text-white">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden relative flex items-center justify-center pt-16 pb-6 lg:py-6 px-4 sm:px-6 lg:px-12 overflow-x-hidden bg-[#0d0f11] text-white">
+      <Link
+        to={PATHS.PUBLIC.HOME}
+        className="absolute top-4 left-4 sm:top-6 sm:left-8 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] backdrop-blur-md border border-white/15 text-xs font-semibold text-neutral-200 hover:text-white transition-all shadow-sm"
+      >
+        <ArrowLeft className="w-3.5 h-3.5 text-rose-400" />
+        <span>Kembali ke Beranda</span>
+      </Link>
       {/* Background Cinematic Atmosphere: Atmospheric Earth Telemetry */}
       <img
         src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=85&w=2560"

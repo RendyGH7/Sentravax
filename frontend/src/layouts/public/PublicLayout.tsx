@@ -121,6 +121,7 @@ export const PublicLayout: React.FC = () => {
       {/* ========================================================================= */}
       {/* 1. PROFESSIONAL & ELEGANT FLOATING GLASSMORPHIC NAVBAR                    */}
       {/* ========================================================================= */}
+      {!isAuthRoute && (
       <motion.header
         initial={{ y: -80, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -336,6 +337,7 @@ export const PublicLayout: React.FC = () => {
           </div>
         )}
       </motion.header>
+      )}
 
       {/* ========================================================================= */}
       {/* 2. APP STORE & PLAY STORE DOWNLOAD MODAL (Interactive & High-End)         */}
