@@ -1266,9 +1266,6 @@ export const HomePage: React.FC = () => {
                 {/* Header Modal */}
                 <div className="space-y-2 pr-12">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-rose-950/80 border border-rose-800 text-xs font-mono font-bold text-rose-300 uppercase">
-                      Warga Selamat
-                    </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-semibold text-neutral-200">
                       <MapPin className="w-3.5 h-3.5 text-rose-400" />
                       <span>{selectedStory.location}</span>
