@@ -1,4 +1,16 @@
-import axios from 'axios';
+import axios, { type AxiosResponse } from 'axios';
+import { toast } from 'sonner';
+import {
+  buildApiCacheKey,
+  clearPrivateApiCache,
+  getCachedApiResponse,
+  setCachedApiResponse,
+} from './offline-cache';
+import {
+  enqueueOfflineMutation,
+  flushOfflineQueue,
+  shouldQueueOfflineMutation,
+} from './offline-queue';
 
 const isLocalHost = (hostname: string): boolean =>
   hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
@@ -81,5 +93,114 @@ export const ensureCsrfCookie = async (): Promise<void> => {
  * Backwards compatibility alias for getCsrfCookie.
  */
 export const getCsrfCookie = ensureCsrfCookie;
+
+export const isOfflineOrNetworkError = (error: unknown): boolean => {
+  if (!axios.isAxiosError(error)) return false;
+  if (axios.isCancel(error) || error.code === 'ERR_CANCELED') return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine && !error.response) {
+    return true;
+  }
+  if (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED') {
+    return true;
+  }
+  const offlineFlag = (error.response?.data as { offline?: boolean } | undefined)?.offline;
+  return Boolean(error.response?.status === 503 && offlineFlag);
+};
+
+const parseRequestData = (raw: unknown): unknown => {
+  if (typeof raw !== 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+};
+
+apiClient.interceptors.response.use(
+  (response) => {
+    const method = response.config.method?.toLowerCase();
+    const url = response.config.url;
+    if (method === 'get' && url && !url.includes('/sanctum/csrf-cookie')) {
+      setCachedApiResponse(buildApiCacheKey(url, response.config.params), response.data);
+    }
+    return response;
+  },
+  (error: unknown) => {
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
+    if (axios.isAxiosError(error)) {
+      if (error.response?.status === 401) {
+        clearPrivateApiCache();
+        return Promise.reject(error);
+      }
+
+      const config = error.config;
+      if (config && isOfflineOrNetworkError(error)) {
+        const method = config.method?.toLowerCase();
+        const url = config.url;
+
+        if (method === 'get' && url) {
+          const cached = getCachedApiResponse(buildApiCacheKey(url, config.params));
+          if (cached) {
+            const syntheticResponse: AxiosResponse = {
+              data: cached.data,
+              status: 200,
+              statusText: 'OK (Offline Cache)',
+              headers: { 'x-sentravax-offline-cache': '1' },
+              config,
+            };
+            return Promise.resolve(syntheticResponse);
+          }
+        }
+
+        if (shouldQueueOfflineMutation(method, url, config.data) && url) {
+          const parsedData = parseRequestData(config.data);
+          enqueueOfflineMutation({
+            method: method as 'post' | 'put' | 'patch' | 'delete',
+            url,
+            data: parsedData,
+            params: config.params,
+          });
+          toast.info('Mode offline: Perubahan disimpan dan akan dikirim otomatis saat online.');
+          const queuedResponse: AxiosResponse = {
+            data: {
+              success: true,
+              queuedOffline: true,
+              message: 'Disimpan offline untuk sinkronisasi otomatis.',
+              data: parsedData ?? null,
+            },
+            status: 202,
+            statusText: 'Accepted (Queued Offline)',
+            headers: { 'x-sentravax-offline-queued': '1' },
+            config,
+          };
+          return Promise.resolve(queuedResponse);
+        }
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export const syncPendingOfflineMutations = async (): Promise<{
+  syncedCount: number;
+  remainingCount: number;
+}> => {
+  return flushOfflineQueue(
+    async (item) => {
+      await ensureCsrfCookie();
+      await apiClient.request({
+        method: item.method,
+        url: item.url,
+        data: item.data,
+        params: item.params,
+      });
+    },
+    isOfflineOrNetworkError
+  );
+};
 
 export default apiClient;

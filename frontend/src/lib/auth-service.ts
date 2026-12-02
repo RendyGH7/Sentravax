@@ -1,4 +1,5 @@
 import apiClient, { ensureCsrfCookie } from './axios';
+import { clearPrivateApiCache } from './offline-cache';
 import {
   type User,
   type UserRole,
@@ -89,6 +90,7 @@ export const authService = {
    * Invalidate active session on the backend via /api/v1/auth/logout.
    */
   async logout(): Promise<void> {
+    clearPrivateApiCache();
     try {
       await apiClient.post('/auth/logout');
     } catch {

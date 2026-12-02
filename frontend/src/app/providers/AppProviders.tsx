@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '../context/AuthProvider';
 import { ThemeProvider } from '../context/ThemeProvider';
 import { useTheme } from '../context/theme-context';
+import { OfflineStatusBanner } from '../../components/shared/OfflineStatusBanner';
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -39,6 +40,7 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
     <ThemeProvider>
       <AuthProvider>
         {children}
+        <OfflineStatusBanner />
         <ThemedToaster />
       </AuthProvider>
     </ThemeProvider>

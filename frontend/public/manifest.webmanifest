@@ -1,0 +1,25 @@
+{
+  "name": "SENTRAVAX — Platform Intelijen Bencana & Peringatan Dini",
+  "short_name": "SENTRAVAX",
+  "description": "Platform Intelijen Bencana Multi-Bahaya dan Sistem Peringatan Dini Indonesia.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0d0f11",
+  "background_color": "#0d0f11",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

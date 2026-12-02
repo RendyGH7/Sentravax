@@ -78,8 +78,11 @@ export function getApiErrorMessage(error: unknown, fallback = 'Terjadi kesalahan
       return 'Waktu permintaan habis (timeout). Server membutuhkan waktu terlalu lama untuk merespons.';
     }
 
-    // 9. Network Error (ERR_NETWORK) - Connection refused, DNS failure, or backend down
+    // 9. Network Error (ERR_NETWORK) - Connection refused, DNS failure, or offline
     if (error.code === 'ERR_NETWORK') {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return 'Anda sedang dalam mode offline. Data terbaru akan dimuat kembali saat koneksi tersedia.';
+      }
       return 'Koneksi jaringan terputus atau server backend tidak dapat dihubungi. Pastikan server API aktif.';
     }
   }
