@@ -12,7 +12,6 @@ import {
   X,
   Sparkles,
   Users,
-  Lock,
   WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -378,8 +377,8 @@ export const PublicDonationPage: React.FC = () => {
       {/* Top Hero Banner */}
       <div className="bg-[#14171a] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
         <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
+        <div className="relative z-10">
+          <div className="space-y-3 max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-bold uppercase tracking-wider">
               <HeartHandshake className="w-3.5 h-3.5" />
               <span>Saluran Donasi Kemanusiaan Terbuka</span>
@@ -391,21 +390,6 @@ export const PublicDonationPage: React.FC = () => {
             <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
               Semua kalangan dapat berdonasi mulai dari Rp 5.000 menggunakan QRIS, e-wallet, transfer bank, kartu, maupun gerai ritel. Identitas donatur disamarkan sebagian dan nominal donasi disensor penuh di daftar publik.
             </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 shrink-0">
-            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs">
-              <EyeOff className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>Nominal Disensor (`Rp ••••••`)</span>
-            </div>
-            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs">
-              <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Nama Donatur Disamarkan</span>
-            </div>
-            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs">
-              <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Mendukung Semua Pembayaran</span>
-            </div>
           </div>
         </div>
       </div>
