@@ -352,10 +352,6 @@ export const PublicDisastersPage: React.FC = () => {
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-3 max-w-3xl">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-neutral-900 border border-neutral-700 text-rose-400 text-xs font-mono font-bold tracking-wider uppercase">
-                <Radio className="w-3.5 h-3.5 text-rose-400" />
-                <span>PUSAT INTELIJEN BENCANA TERPADU</span>
-              </div>
               <ScrollWordTitle
                 as="h1"
                 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white"

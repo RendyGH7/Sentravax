@@ -244,10 +244,6 @@ export const PublicDonationPage: React.FC = () => {
         <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
         <div className="relative z-10">
           <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-bold uppercase tracking-wider">
-              <HeartHandshake className="w-3.5 h-3.5" />
-              <span>Saluran Donasi Kemanusiaan Terbuka</span>
-            </div>
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
               Bantu Korban Bencana,{' '}
               <span className="text-rose-400">Kapan Pun &amp; Dari Mana Pun</span>
