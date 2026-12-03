@@ -99,7 +99,7 @@ export const PublicLayout: React.FC = () => {
     location.pathname.startsWith(PATHS.PUBLIC.WARNINGS);
   const isSiagaActive = location.pathname.startsWith(PATHS.PUBLIC.PREPAREDNESS);
   const isShelterActive = location.pathname.startsWith(PATHS.PUBLIC.SHELTERS);
-  const isSafeRouteActive = location.pathname.startsWith(PATHS.PUBLIC.SAFE_ROUTE);
+  const isDonateActive = location.pathname.startsWith(PATHS.PUBLIC.DONATE);
   const isAuthRoute = [
     PATHS.PUBLIC.LOGIN,
     PATHS.PUBLIC.REGISTER,
@@ -112,7 +112,7 @@ export const PublicLayout: React.FC = () => {
     { label: 'Pantauan Bencana', to: PATHS.PUBLIC.DISASTERS, active: isPantauanActive },
     { label: 'Siaga 72 Jam', to: PATHS.PUBLIC.PREPAREDNESS, active: isSiagaActive },
     { label: 'Direktori Shelter', to: PATHS.PUBLIC.SHELTERS, active: isShelterActive },
-    { label: 'Rute Aman', to: PATHS.PUBLIC.SAFE_ROUTE, active: isSafeRouteActive },
+    { label: 'Donasi', to: PATHS.PUBLIC.DONATE, active: isDonateActive },
   ];
 
   return (

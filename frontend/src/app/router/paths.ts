@@ -8,7 +8,7 @@ export const PATHS = {
     WARNING_DETAIL: '/warnings/:id',
     PREPAREDNESS: '/preparedness',
     SHELTERS: '/shelters',
-    SAFE_ROUTE: '/safe-route',
+    DONATE: '/donate',
     EDUCATION: '/education',
     EMERGENCY_DIRECTORY: '/emergency-directory',
     REPORT: '/report',

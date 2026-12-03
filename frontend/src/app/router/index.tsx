@@ -17,6 +17,7 @@ import { PublicWarningDetailPage } from '../../pages/public/PublicWarningDetailP
 import { PublicPreparednessPage } from '../../pages/public/PublicPreparednessPage';
 import { PublicSheltersPage } from '../../pages/public/PublicSheltersPage';
 import { SafeRoutePage } from '../../pages/public/SafeRoutePage';
+import { PublicDonationPage } from '../../pages/public/PublicDonationPage';
 import { PublicEmergencyDirectoryPage } from '../../pages/public/PublicEmergencyDirectoryPage';
 import { PublicEducationPage } from '../../pages/public/PublicEducationPage';
 import { PublicAboutPage } from '../../pages/public/PublicAboutPage';
@@ -108,7 +109,7 @@ export const router = createBrowserRouter([
       { path: 'warnings/:id', element: <PublicWarningDetailPage /> },
       { path: 'preparedness', element: <PublicPreparednessPage /> },
       { path: 'shelters', element: <PublicSheltersPage /> },
-      { path: 'safe-route', element: <SafeRoutePage variant="public" /> },
+      { path: 'donate', element: <PublicDonationPage /> },
       { path: 'emergency-directory', element: <PublicEmergencyDirectoryPage /> },
       { path: 'direktori-darurat', element: <PublicEmergencyDirectoryPage /> },
       { path: 'education', element: <PublicEducationPage /> },
