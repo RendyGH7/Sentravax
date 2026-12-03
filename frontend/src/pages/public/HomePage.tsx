@@ -7,6 +7,7 @@ import { publicService } from '../../services/public-service';
 import { AnimatedCounter } from '../../components/shared/AnimatedCounter';
 import { ScrollWordTitle } from '../../components/shared/ScrollWordTitle';
 import { EmergencyHotlineStrip } from '../../components/shared/EmergencyHotlineStrip';
+import { GalleryDonationPanel } from '../../components/shared/GalleryDonationPanel';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import type { RegionItem, LocationCheckResult } from '../../types';
 import type { HazardEventItem, PublicOverviewData } from '../../types/disaster';
@@ -31,6 +32,7 @@ import {
   X,
   Copy,
   Check,
+  HeartHandshake,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -1109,7 +1111,7 @@ export const HomePage: React.FC = () => {
             Galeri Warga Terselamatkan dari Bencana
           </ScrollWordTitle>
           <p className="text-xs sm:text-base text-neutral-300 leading-relaxed font-normal">
-            Potret nyata warga dan keluarga di berbagai penjuru nusantara yang berhasil selamat dan tiba di posko shelter aman berkat deteksi dini dan panduan evakuasi terarah SENTRAVAX.
+            Potret nyata warga dan keluarga di berbagai penjuru nusantara yang berhasil selamat dan tiba di posko shelter aman berkat deteksi dini SENTRAVAX. Anda juga dapat langsung menyalurkan donasi bagi para penyintas di bawah galeri ini.
           </p>
         </div>
 
@@ -1331,18 +1333,31 @@ export const HomePage: React.FC = () => {
                   <span className="text-xs text-neutral-400">
                     Dokumentasi verifikasi relawan lapangan &amp; posko koordinasi Sentravax.
                   </span>
-                  <Link
-                    to={PATHS.PUBLIC.SHELTERS}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs tracking-tight transition-all"
-                  >
-                    <Building2 className="w-3.5 h-3.5" />
-                    <span>Cari Shelter Siaga Terdekat</span>
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                    <Link
+                      to={PATHS.PUBLIC.DONATE}
+                      onClick={() => setSelectedStory(null)}
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs tracking-tight transition-all"
+                    >
+                      <HeartHandshake className="w-3.5 h-3.5 text-rose-400" />
+                      <span>Bantu Korban via Donasi</span>
+                    </Link>
+                    <Link
+                      to={PATHS.PUBLIC.SHELTERS}
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs tracking-tight transition-all"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Cari Shelter Siaga Terdekat</span>
+                    </Link>
+                  </div>
                 </div>
               </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Integrated Rescue-to-Donation Panel & Masked Donor Wall */}
+        <GalleryDonationPanel />
       </section>
 
       {/* ========================================================================= */}
