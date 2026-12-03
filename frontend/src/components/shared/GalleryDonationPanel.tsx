@@ -14,15 +14,15 @@ const SLOT_OFFSETS = [-2, -1, 0, 1, 2] as const;
 const getSlotTransform = (offset: number) => {
   switch (offset) {
     case 0:
-      return { y: 0, scale: 1.08, opacity: 1 };
+      return { y: 0, scale: 1.12, opacity: 1 };
     case -1:
-      return { y: -38, scale: 0.88, opacity: 0.52 };
+      return { y: -46, scale: 0.94, opacity: 0.6 };
     case 1:
-      return { y: 38, scale: 0.88, opacity: 0.52 };
+      return { y: 46, scale: 0.94, opacity: 0.6 };
     case -2:
-      return { y: -74, scale: 0.8, opacity: 0 };
+      return { y: -90, scale: 0.84, opacity: 0 };
     default:
-      return { y: 74, scale: 0.8, opacity: 0 };
+      return { y: 90, scale: 0.84, opacity: 0 };
   }
 };
 
@@ -148,7 +148,7 @@ export const GalleryDonationPanel: React.FC = () => {
         <div
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
-          className="relative z-10 mt-8 h-[128px] overflow-hidden flex items-center justify-center select-none"
+          className="relative z-10 mt-8 h-[156px] overflow-hidden flex items-center justify-center select-none"
           style={{
             WebkitMaskImage:
               'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
@@ -156,7 +156,7 @@ export const GalleryDonationPanel: React.FC = () => {
               'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
           }}
         >
-          <div className="relative w-full max-w-3xl h-full flex items-center justify-center">
+          <div className="relative w-full max-w-4xl h-full flex items-center justify-center">
             {SLOT_OFFSETS.map((offset) => {
               const virtualIndex = step + offset;
               const donorIndex =
@@ -172,16 +172,16 @@ export const GalleryDonationPanel: React.FC = () => {
                   initial={false}
                   animate={{ y, scale, opacity }}
                   transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-x-0 flex items-center justify-center gap-2.5 px-4 text-center whitespace-nowrap"
+                  className="absolute inset-x-0 flex items-center justify-center gap-3 px-4 text-center whitespace-nowrap"
                 >
                   <span
                     className={`rounded-full shrink-0 transition-colors ${
-                      isCenter ? 'w-2 h-2 bg-rose-400' : 'w-1.5 h-1.5 bg-neutral-400'
+                      isCenter ? 'w-2.5 h-2.5 bg-rose-400' : 'w-2 h-2 bg-neutral-400'
                     }`}
                   />
                   <span
                     className={`font-bold transition-colors ${
-                      isCenter ? 'text-sm sm:text-base text-white' : 'text-xs text-neutral-300'
+                      isCenter ? 'text-base sm:text-lg text-white' : 'text-xs sm:text-sm text-neutral-300'
                     }`}
                   >
                     {maskedName}
@@ -189,15 +189,15 @@ export const GalleryDonationPanel: React.FC = () => {
                   <span
                     className={
                       isCenter
-                        ? 'text-xs sm:text-sm text-rose-300/95 font-medium'
-                        : 'text-[11px] text-neutral-400'
+                        ? 'text-sm sm:text-base text-rose-300/95 font-medium'
+                        : 'text-xs text-neutral-400'
                     }
                   >
                     • {donor.paymentLabel}
                   </span>
                   <span
-                    className={`hidden sm:inline italic truncate max-w-[280px] ${
-                      isCenter ? 'text-xs sm:text-sm text-neutral-200' : 'text-[11px] text-neutral-400'
+                    className={`hidden sm:inline italic truncate ${
+                      isCenter ? 'text-sm sm:text-base text-neutral-200 max-w-[340px]' : 'text-xs text-neutral-400 max-w-[300px]'
                     }`}
                   >
                     "{donor.message}"
