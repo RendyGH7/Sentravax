@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { HeartHandshake, ArrowRight } from 'lucide-react';
 import { PATHS } from '../../app/router/paths';
 import {
@@ -8,9 +9,35 @@ import {
   type DonorEntry,
 } from '../../lib/donation-store';
 
+const SLOT_OFFSETS = [-2, -1, 0, 1, 2] as const;
+
+const getSlotTransform = (offset: number) => {
+  switch (offset) {
+    case 0:
+      return { y: 0, scale: 1.08, opacity: 1 };
+    case -1:
+      return { y: -38, scale: 0.88, opacity: 0.52 };
+    case 1:
+      return { y: 38, scale: 0.88, opacity: 0.52 };
+    case -2:
+      return { y: -74, scale: 0.8, opacity: 0 };
+    default:
+      return { y: 74, scale: 0.8, opacity: 0 };
+  }
+};
+
 export const GalleryDonationPanel: React.FC = () => {
   const [donors] = useState<DonorEntry[]>(loadStoredDonors);
-  const loopDonors = [...donors, ...donors];
+  const [step, setStep] = useState<number>(0);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (donors.length === 0 || isPaused) return;
+    const timer = window.setInterval(() => {
+      setStep((prev) => prev + 1);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [donors.length, isPaused]);
 
   return (
     <div className="relative rounded-3xl bg-[#111513] border border-neutral-800/90 px-5 py-10 sm:px-10 sm:py-12 shadow-2xl overflow-hidden">
@@ -116,35 +143,71 @@ export const GalleryDonationPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Single-Line Boxless Auto-Scrolling Donor History */}
-      <div
-        className="svx-horizontal-ticker-wrap relative z-10 mt-8 overflow-hidden py-1"
-        style={{
-          WebkitMaskImage:
-            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
-          maskImage:
-            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
-        }}
-      >
-        <div className="svx-horizontal-ticker flex items-center gap-8 w-max">
-          {loopDonors.map((donor, index) => {
-            const maskedName = maskDonorName(donor.rawName, donor.anonymous);
-            return (
-              <div
-                key={`${donor.id}-${index}`}
-                className="inline-flex items-center gap-2.5 whitespace-nowrap text-xs text-neutral-200"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
-                <span className="font-bold text-white">{maskedName}</span>
-                <span className="text-neutral-400">({donor.paymentLabel})</span>
-                <span className="text-neutral-300 italic max-w-[260px] truncate">
-                  "{donor.message}"
-                </span>
-              </div>
-            );
-          })}
+      {/* Bottom 3-Row Vertical Spotlight Scroll (Bottom-to-Top, Middle Row Larger, Boxless) */}
+      {donors.length > 0 && (
+        <div
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          className="relative z-10 mt-8 h-[128px] overflow-hidden flex items-center justify-center select-none"
+          style={{
+            WebkitMaskImage:
+              'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
+            maskImage:
+              'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
+          }}
+        >
+          <div className="relative w-full max-w-3xl h-full flex items-center justify-center">
+            {SLOT_OFFSETS.map((offset) => {
+              const virtualIndex = step + offset;
+              const donorIndex =
+                ((virtualIndex % donors.length) + donors.length) % donors.length;
+              const donor = donors[donorIndex];
+              const maskedName = maskDonorName(donor.rawName, donor.anonymous);
+              const { y, scale, opacity } = getSlotTransform(offset);
+              const isCenter = offset === 0;
+
+              return (
+                <motion.div
+                  key={virtualIndex}
+                  initial={false}
+                  animate={{ y, scale, opacity }}
+                  transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-x-0 flex items-center justify-center gap-2.5 px-4 text-center whitespace-nowrap"
+                >
+                  <span
+                    className={`rounded-full shrink-0 transition-colors ${
+                      isCenter ? 'w-2 h-2 bg-rose-400' : 'w-1.5 h-1.5 bg-neutral-400'
+                    }`}
+                  />
+                  <span
+                    className={`font-bold transition-colors ${
+                      isCenter ? 'text-sm sm:text-base text-white' : 'text-xs text-neutral-300'
+                    }`}
+                  >
+                    {maskedName}
+                  </span>
+                  <span
+                    className={
+                      isCenter
+                        ? 'text-xs sm:text-sm text-rose-300/95 font-medium'
+                        : 'text-[11px] text-neutral-400'
+                    }
+                  >
+                    • {donor.paymentLabel}
+                  </span>
+                  <span
+                    className={`hidden sm:inline italic truncate max-w-[280px] ${
+                      isCenter ? 'text-xs sm:text-sm text-neutral-200' : 'text-[11px] text-neutral-400'
+                    }`}
+                  >
+                    "{donor.message}"
+                  </span>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
