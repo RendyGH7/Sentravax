@@ -126,10 +126,10 @@ export const GalleryDonationPanel: React.FC = () => {
       {/* Centered Content: Title, Subtitle, & CTA Button */}
       <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto space-y-4">
         <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug drop-shadow-sm">
-          Mereka Berhasil Selamat. Kini Saatnya Bantu Mereka Bertahan di Posko.
+          Selamat Saja Belum Cukup. Mari Bantu Mereka Bangkit.
         </h3>
-        <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-xl">
-          Setiap foto di galeri ini adalah nyawa yang tertolong. Mari ulurkan bantuan mulai Rp 5.000 melalui metode pembayaran apa pun untuk membantu kebutuhan pangan, medis, dan pengungsian.
+        <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-md">
+          Satu kebaikan Anda hari ini adalah harapan hidup bagi saudara kita di pengungsian.
         </p>
         <div className="pt-1">
           <Link
@@ -137,7 +137,7 @@ export const GalleryDonationPanel: React.FC = () => {
             className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-extrabold transition-all shadow-xl"
           >
             <HeartHandshake className="w-4 h-4" />
-            <span>Donasi Sekarang</span>
+            <span>Bantu Mereka Sekarang</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

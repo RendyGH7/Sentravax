@@ -176,11 +176,11 @@ export const PublicDonationPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
           <div className="lg:col-span-7 space-y-3">
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-              Bantu Korban Bencana,{' '}
-              <span className="text-rose-400">Kapan Pun &amp; Dari Mana Pun</span>
+              Satu Kebaikan,{' '}
+              <span className="text-rose-400">Harapan Baru bagi Mereka</span>
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-xl">
-              Salurkan bantuan mulai Rp 5.000 lewat metode pembayaran apa saja. Nama donatur disamarkan dan nominal disensor otomatis.
+            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-md">
+              Sekecil apa pun uluran tangan Anda sangat berarti bagi para penyintas di pengungsian.
             </p>
           </div>
 
