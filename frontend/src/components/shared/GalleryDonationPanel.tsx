@@ -6,6 +6,7 @@ import { PATHS } from '../../app/router/paths';
 import {
   maskDonorName,
   loadStoredDonors,
+  getDonorAvatarUrl,
   type DonorEntry,
 } from '../../lib/donation-store';
 
@@ -174,9 +175,14 @@ export const GalleryDonationPanel: React.FC = () => {
                   transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute inset-x-0 flex items-center justify-center gap-3 px-4 text-center whitespace-nowrap"
                 >
-                  <span
-                    className={`rounded-full shrink-0 transition-colors ${
-                      isCenter ? 'w-2.5 h-2.5 bg-rose-400' : 'w-2 h-2 bg-neutral-400'
+                  <img
+                    src={getDonorAvatarUrl(donor.id, donorIndex)}
+                    alt={maskedName}
+                    loading="lazy"
+                    className={`rounded-full object-cover shrink-0 transition-all ${
+                      isCenter
+                        ? 'w-7 h-7 ring-2 ring-rose-400/75 shadow-sm'
+                        : 'w-5 h-5 ring-1 ring-white/20 opacity-85'
                     }`}
                   />
                   <span

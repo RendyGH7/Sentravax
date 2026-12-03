@@ -173,3 +173,28 @@ export const saveStoredDonors = (donors: DonorEntry[]): void => {
     // Ignore storage write errors
   }
 };
+
+const DONOR_AVATAR_POOL = [
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=96&q=80',
+];
+
+export const getDonorAvatarUrl = (donorId: string, fallbackIndex = 0): string => {
+  if (donorId.startsWith('seed-')) {
+    return DONOR_AVATAR_POOL[fallbackIndex % DONOR_AVATAR_POOL.length];
+  }
+  let hash = 0;
+  for (let i = 0; i < donorId.length; i++) {
+    hash = (hash * 31 + donorId.charCodeAt(i)) >>> 0;
+  }
+  const idx = (hash + fallbackIndex) % DONOR_AVATAR_POOL.length;
+  return DONOR_AVATAR_POOL[idx];
+};

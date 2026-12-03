@@ -77,7 +77,8 @@ export const ForgotPasswordPage: React.FC = () => {
                 <Shield className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>
                   Demi keamanan akun Anda, tautan pemulihan berlaku selama <strong>60 menit</strong>.
-                  Periksa juga folder <em>Spam</em> atau <em>Junk</em> jika tidak menemukannya di kotak masuk utama.
+                  Periksa juga folder <span className="italic">Spam</span> atau{' '}
+                  <span className="italic">Junk</span> jika tidak menemukannya di kotak masuk utama.
                 </span>
               </div>
 
