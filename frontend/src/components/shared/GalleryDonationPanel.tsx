@@ -123,94 +123,97 @@ export const GalleryDonationPanel: React.FC = () => {
       {/* Soft Vignette Overlay for Maximum Readability */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#111513]/35 via-transparent to-[#111513]/65" />
 
-      {/* Centered Content: Title, Subtitle, & CTA Button */}
-      <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto space-y-4">
-        <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug drop-shadow-sm">
-          Selamat Saja Belum Cukup. Mari Bantu Mereka Bangkit.
-        </h3>
-        <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-md">
-          Satu kebaikan Anda hari ini adalah harapan hidup bagi saudara kita di pengungsian.
-        </p>
-        <div className="pt-1">
-          <Link
-            to={PATHS.PUBLIC.DONATE}
-            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-extrabold transition-all shadow-xl"
-          >
-            <HeartHandshake className="w-4 h-4" />
-            <span>Bantu Mereka Sekarang</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+      {/* Symmetrical 3-Part Vertical Stack: 1. Title & Subtitle -> 2. Centered Button -> 3. Donor History */}
+      <div className="relative z-10 flex flex-col items-center text-center gap-8 sm:gap-9">
+        {/* Part 1: Title & Subtitle */}
+        <div className="max-w-2xl mx-auto space-y-2.5">
+          <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug drop-shadow-sm">
+            Selamat Saja Belum Cukup. Mari Bantu Mereka Bangkit.
+          </h3>
+          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-lg mx-auto">
+            Satu kebaikan Anda hari ini adalah harapan hidup bagi saudara kita di pengungsian.
+          </p>
         </div>
-      </div>
 
-      {/* Bottom 3-Row Vertical Spotlight Scroll (Bottom-to-Top, Middle Row Larger, Boxless) */}
-      {donors.length > 0 && (
-        <div
-          className="relative z-10 mt-8 h-[138px] overflow-hidden flex items-center justify-center select-none"
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
-            maskImage:
-              'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
-          }}
+        {/* Part 2: Button (Centered Equally Between Part 1 and Part 3) */}
+        <Link
+          to={PATHS.PUBLIC.DONATE}
+          className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-extrabold transition-all shadow-xl"
         >
-          <div className="relative w-full max-w-4xl h-full flex items-center justify-center">
-            {SLOT_OFFSETS.map((offset) => {
-              const virtualIndex = step + offset;
-              const donorIndex =
-                ((virtualIndex % donors.length) + donors.length) % donors.length;
-              const donor = donors[donorIndex];
-              const maskedName = maskDonorName(donor.rawName, donor.anonymous);
-              const { y, scale, opacity } = getSlotTransform(offset);
-              const isCenter = offset === 0;
+          <HeartHandshake className="w-4 h-4" />
+          <span>Bantu Mereka Sekarang</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
 
-              return (
-                <motion.div
-                  key={virtualIndex}
-                  initial={false}
-                  animate={{ y, scale, opacity }}
-                  transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-x-0 flex items-center justify-center gap-3 px-4 text-center whitespace-nowrap"
-                >
-                  <img
-                    src={getDonorAvatarUrl(donor.id, donorIndex)}
-                    alt={maskedName}
-                    loading="lazy"
-                    className={`rounded-full object-cover shrink-0 transition-all ${
-                      isCenter
-                        ? 'w-6 h-6 ring-2 ring-rose-400/75 shadow-sm'
-                        : 'w-5 h-5 ring-1 ring-white/20 opacity-85'
-                    }`}
-                  />
-                  <span
-                    className={`font-bold transition-colors ${
-                      isCenter ? 'text-sm sm:text-base text-white' : 'text-xs text-neutral-300'
-                    }`}
+        {/* Part 3: 3-Row Vertical Spotlight Scroll */}
+        {donors.length > 0 && (
+          <div
+            className="w-full h-[126px] overflow-hidden flex items-center justify-center select-none"
+            style={{
+              WebkitMaskImage:
+                'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
+              maskImage:
+                'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
+            }}
+          >
+            <div className="relative w-full max-w-4xl h-full flex items-center justify-center">
+              {SLOT_OFFSETS.map((offset) => {
+                const virtualIndex = step + offset;
+                const donorIndex =
+                  ((virtualIndex % donors.length) + donors.length) % donors.length;
+                const donor = donors[donorIndex];
+                const maskedName = maskDonorName(donor.rawName, donor.anonymous);
+                const { y, scale, opacity } = getSlotTransform(offset);
+                const isCenter = offset === 0;
+
+                return (
+                  <motion.div
+                    key={virtualIndex}
+                    initial={false}
+                    animate={{ y, scale, opacity }}
+                    transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-x-0 flex items-center justify-center gap-3 px-4 text-center whitespace-nowrap"
                   >
-                    {maskedName}
-                  </span>
-                  <span
-                    className={
-                      isCenter
-                        ? 'text-xs sm:text-sm text-rose-300/95 font-medium'
-                        : 'text-[11px] text-neutral-400'
-                    }
-                  >
-                    • {donor.paymentLabel}
-                  </span>
-                  <span
-                    className={`hidden sm:inline italic truncate ${
-                      isCenter ? 'text-xs sm:text-sm text-neutral-200 max-w-[310px]' : 'text-[11px] text-neutral-400 max-w-[270px]'
-                    }`}
-                  >
-                    "{donor.message}"
-                  </span>
-                </motion.div>
-              );
-            })}
+                    <img
+                      src={getDonorAvatarUrl(donor.id, donorIndex)}
+                      alt={maskedName}
+                      loading="lazy"
+                      className={`rounded-full object-cover shrink-0 transition-all ${
+                        isCenter
+                          ? 'w-6 h-6 ring-2 ring-rose-400/75 shadow-sm'
+                          : 'w-5 h-5 ring-1 ring-white/20 opacity-85'
+                      }`}
+                    />
+                    <span
+                      className={`font-bold transition-colors ${
+                        isCenter ? 'text-sm sm:text-base text-white' : 'text-xs text-neutral-300'
+                      }`}
+                    >
+                      {maskedName}
+                    </span>
+                    <span
+                      className={
+                        isCenter
+                          ? 'text-xs sm:text-sm text-rose-300/95 font-medium'
+                          : 'text-[11px] text-neutral-400'
+                      }
+                    >
+                      • {donor.paymentLabel}
+                    </span>
+                    <span
+                      className={`hidden sm:inline italic truncate ${
+                        isCenter ? 'text-xs sm:text-sm text-neutral-200 max-w-[310px]' : 'text-[11px] text-neutral-400 max-w-[270px]'
+                      }`}
+                    >
+                      "{donor.message}"
+                    </span>
+                  </motion.div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
