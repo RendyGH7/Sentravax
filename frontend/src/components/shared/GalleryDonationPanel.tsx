@@ -30,15 +30,14 @@ const getSlotTransform = (offset: number) => {
 export const GalleryDonationPanel: React.FC = () => {
   const [donors] = useState<DonorEntry[]>(loadStoredDonors);
   const [step, setStep] = useState<number>(0);
-  const [isPaused, setIsPaused] = useState<boolean>(false);
 
   useEffect(() => {
-    if (donors.length === 0 || isPaused) return;
+    if (donors.length === 0) return;
     const timer = window.setInterval(() => {
       setStep((prev) => prev + 1);
     }, 2600);
     return () => window.clearInterval(timer);
-  }, [donors.length, isPaused]);
+  }, [donors.length]);
 
   return (
     <div className="relative rounded-3xl bg-[#111513] border border-neutral-800/90 px-5 py-10 sm:px-10 sm:py-12 shadow-2xl overflow-hidden">
@@ -147,8 +146,6 @@ export const GalleryDonationPanel: React.FC = () => {
       {/* Bottom 3-Row Vertical Spotlight Scroll (Bottom-to-Top, Middle Row Larger, Boxless) */}
       {donors.length > 0 && (
         <div
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
           className="relative z-10 mt-8 h-[156px] overflow-hidden flex items-center justify-center select-none"
           style={{
             WebkitMaskImage:
