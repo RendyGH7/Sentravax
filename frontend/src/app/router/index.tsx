@@ -16,6 +16,7 @@ import { PublicWarningsPage } from '../../pages/public/PublicWarningsPage';
 import { PublicWarningDetailPage } from '../../pages/public/PublicWarningDetailPage';
 import { PublicPreparednessPage } from '../../pages/public/PublicPreparednessPage';
 import { PublicSheltersPage } from '../../pages/public/PublicSheltersPage';
+import { SafeRoutePage } from '../../pages/public/SafeRoutePage';
 import { PublicEmergencyDirectoryPage } from '../../pages/public/PublicEmergencyDirectoryPage';
 import { PublicEducationPage } from '../../pages/public/PublicEducationPage';
 import { PublicAboutPage } from '../../pages/public/PublicAboutPage';
@@ -107,6 +108,7 @@ export const router = createBrowserRouter([
       { path: 'warnings/:id', element: <PublicWarningDetailPage /> },
       { path: 'preparedness', element: <PublicPreparednessPage /> },
       { path: 'shelters', element: <PublicSheltersPage /> },
+      { path: 'safe-route', element: <SafeRoutePage variant="public" /> },
       { path: 'emergency-directory', element: <PublicEmergencyDirectoryPage /> },
       { path: 'direktori-darurat', element: <PublicEmergencyDirectoryPage /> },
       { path: 'education', element: <PublicEducationPage /> },
@@ -132,6 +134,7 @@ export const router = createBrowserRouter([
       { index: true, element: <UserDashboardPage /> },
       { path: 'dashboard', element: <UserDashboardPage /> },
       { path: 'siaga', element: <UserPreparednessPage /> },
+      { path: 'safe-route', element: <SafeRoutePage variant="user" /> },
       { path: 'reports', element: <UserReportsPage /> },
       { path: 'reports/create', element: <UserCreateReportPage /> },
       { path: 'regions', element: <UserRegionsPage /> },

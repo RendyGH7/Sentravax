@@ -23,6 +23,7 @@ import {
   QrCode,
   CheckCircle2,
   Phone,
+  BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -98,7 +99,7 @@ export const PublicLayout: React.FC = () => {
     location.pathname.startsWith(PATHS.PUBLIC.WARNINGS);
   const isSiagaActive = location.pathname.startsWith(PATHS.PUBLIC.PREPAREDNESS);
   const isShelterActive = location.pathname.startsWith(PATHS.PUBLIC.SHELTERS);
-  const isEducationActive = location.pathname.startsWith(PATHS.PUBLIC.EDUCATION);
+  const isSafeRouteActive = location.pathname.startsWith(PATHS.PUBLIC.SAFE_ROUTE);
   const isAuthRoute = [
     PATHS.PUBLIC.LOGIN,
     PATHS.PUBLIC.REGISTER,
@@ -111,7 +112,7 @@ export const PublicLayout: React.FC = () => {
     { label: 'Pantauan Bencana', to: PATHS.PUBLIC.DISASTERS, active: isPantauanActive },
     { label: 'Siaga 72 Jam', to: PATHS.PUBLIC.PREPAREDNESS, active: isSiagaActive },
     { label: 'Direktori Shelter', to: PATHS.PUBLIC.SHELTERS, active: isShelterActive },
-    { label: 'Pusat Edukasi', to: PATHS.PUBLIC.EDUCATION, active: isEducationActive },
+    { label: 'Rute Aman', to: PATHS.PUBLIC.SAFE_ROUTE, active: isSafeRouteActive },
   ];
 
   return (
@@ -230,6 +231,13 @@ export const PublicLayout: React.FC = () => {
                   >
                     <Phone className="w-3.5 h-3.5 text-rose-400" />
                     <span>Direktori Kontak Darurat</span>
+                  </Link>
+                  <Link
+                    to={PATHS.PUBLIC.EDUCATION}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-neutral-300 hover:bg-white/10 hover:text-white transition-colors"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Pusat Edukasi</span>
                   </Link>
                   <Link
                     to={PATHS.PUBLIC.ABOUT}

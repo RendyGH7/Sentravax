@@ -37,9 +37,10 @@ export const warmPublicOfflineCache = (): void => {
       return;
     }
 
-    await Promise.allSettled(
-      PUBLIC_WARMUP_ENDPOINTS.map((endpoint) => apiClient.get(endpoint))
-    );
+    await Promise.allSettled([
+      ...PUBLIC_WARMUP_ENDPOINTS.map((endpoint) => apiClient.get(endpoint)),
+      apiClient.get('/public/shelters', { params: { per_page: 50 } }),
+    ]);
 
     try {
       window.sessionStorage?.setItem(WARMUP_SESSION_KEY, '1');
