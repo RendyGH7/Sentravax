@@ -15,13 +15,15 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
-
-interface CampaignOption {
-  id: string;
-  title: string;
-  subtitle: string;
-  tag: string;
-}
+import {
+  DONATION_CAMPAIGNS as CAMPAIGNS,
+  PRESET_DONATION_AMOUNTS as PRESET_AMOUNTS,
+  maskDonorName,
+  formatRupiah,
+  loadStoredDonors,
+  saveStoredDonors,
+  type DonorEntry,
+} from '../../lib/donation-store';
 
 interface PaymentMethodOption {
   id: string;
@@ -30,47 +32,6 @@ interface PaymentMethodOption {
   detail: string;
   code: string;
 }
-
-interface DonorEntry {
-  id: string;
-  rawName: string;
-  anonymous: boolean;
-  campaignTitle: string;
-  paymentLabel: string;
-  message: string;
-  createdAtLabel: string;
-}
-
-const DONOR_STORAGE_KEY = 'svx_public_donors_v1';
-
-const CAMPAIGNS: CampaignOption[] = [
-  {
-    id: 'nasional',
-    title: 'Dana Darurat Nasional Multi-Bencana',
-    subtitle: 'Dialokasikan cepat ke wilayah terdampak gempa, banjir, erupsi, dan longsor.',
-    tag: 'Prioritas Utama',
-  },
-  {
-    id: 'pangan',
-    title: 'Logistik Pangan & Air Bersih',
-    subtitle: 'Dapur umum, air minum kemasan, dan bahan pokok di posko pengungsian.',
-    tag: 'Kebutuhan Dasar',
-  },
-  {
-    id: 'medis',
-    title: 'Posko Medis & Tenda Pengungsian',
-    subtitle: 'Obat-obatan darurat, selimut, matras, dan layanan kesehatan lapangan.',
-    tag: 'Kesehatan & Shelter',
-  },
-  {
-    id: 'keluarga',
-    title: 'Paket Keluarga, Lansia & Balita',
-    subtitle: 'Susu bayi, popok, perlengkapan lansia, dan kit sanitasi 72 jam.',
-    tag: 'Kelompok Rentan',
-  },
-];
-
-const PRESET_AMOUNTS = [10_000, 25_000, 50_000, 100_000, 250_000, 500_000];
 
 const PAYMENT_CATEGORIES = [
   { id: 'qris', label: 'QRIS', icon: QrCode },
@@ -166,98 +127,6 @@ const PAYMENT_METHODS: PaymentMethodOption[] = [
   },
 ];
 
-const INITIAL_DONORS: DonorEntry[] = [
-  {
-    id: 'seed-1',
-    rawName: 'Rizky Pratama',
-    anonymous: false,
-    campaignTitle: 'Dana Darurat Nasional Multi-Bencana',
-    paymentLabel: 'QRIS Nasional',
-    message: 'Semoga saudara-saudara kita diberikan kekuatan dan segera pulih.',
-    createdAtLabel: '2 menit lalu',
-  },
-  {
-    id: 'seed-2',
-    rawName: 'Siti Nurhaliza',
-    anonymous: false,
-    campaignTitle: 'Logistik Pangan & Air Bersih',
-    paymentLabel: 'BCA Virtual Account',
-    message: 'Titip sedikit rezeki untuk kebutuhan air bersih di posko.',
-    createdAtLabel: '9 menit lalu',
-  },
-  {
-    id: 'seed-3',
-    rawName: 'Hamba Allah',
-    anonymous: true,
-    campaignTitle: 'Paket Keluarga, Lansia & Balita',
-    paymentLabel: 'GoPay',
-    message: 'Semoga bermanfaat untuk balita dan lansia di pengungsian.',
-    createdAtLabel: '18 menit lalu',
-  },
-  {
-    id: 'seed-4',
-    rawName: 'Budi Santoso',
-    anonymous: false,
-    campaignTitle: 'Posko Medis & Tenda Pengungsian',
-    paymentLabel: 'Mandiri Virtual Account',
-    message: 'Terima kasih tim relawan dan tenaga medis di lapangan.',
-    createdAtLabel: '34 menit lalu',
-  },
-  {
-    id: 'seed-5',
-    rawName: 'Dewi Anggraini',
-    anonymous: false,
-    campaignTitle: 'Dana Darurat Nasional Multi-Bencana',
-    paymentLabel: 'DANA',
-    message: 'Lekas membaik untuk seluruh wilayah terdampak.',
-    createdAtLabel: '1 jam lalu',
-  },
-];
-
-/**
- * Mask a donor's name so only the initial characters of each word are visible.
- * Example: "Rizky Pratama" -> "Riz** Pra****"
- */
-const maskDonorName = (rawName: string, anonymous = false): string => {
-  if (anonymous) {
-    return 'Ham** All** (Anonim)';
-  }
-  const cleaned = rawName.trim();
-  if (!cleaned) return 'War** Ped***';
-
-  return cleaned
-    .split(/\s+/)
-    .map((word) => {
-      if (word.length <= 1) return '*';
-      if (word.length === 2) return `${word[0]}*`;
-      if (word.length <= 4) return `${word.slice(0, 2)}${'*'.repeat(word.length - 2)}`;
-      const visibleCount = Math.min(3, Math.ceil(word.length * 0.35));
-      return `${word.slice(0, visibleCount)}${'*'.repeat(word.length - visibleCount)}`;
-    })
-    .join(' ');
-};
-
-const formatRupiah = (amount: number): string =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-
-const loadStoredDonors = (): DonorEntry[] => {
-  if (typeof window === 'undefined') return INITIAL_DONORS;
-  try {
-    const raw = localStorage.getItem(DONOR_STORAGE_KEY);
-    if (!raw) return INITIAL_DONORS;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0
-      ? (parsed as DonorEntry[])
-      : INITIAL_DONORS;
-  } catch {
-    return INITIAL_DONORS;
-  }
-};
-
 export const PublicDonationPage: React.FC = () => {
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(CAMPAIGNS[0].id);
   const [amount, setAmount] = useState<number>(50_000);
@@ -287,11 +156,7 @@ export const PublicDonationPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(DONOR_STORAGE_KEY, JSON.stringify(donors));
-    } catch {
-      // Ignore storage write errors
-    }
+    saveStoredDonors(donors);
   }, [donors]);
 
   const activeCampaign = useMemo(
