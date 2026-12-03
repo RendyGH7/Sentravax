@@ -1,10 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  HeartHandshake,
-  ArrowRight,
-  Users,
-} from 'lucide-react';
+import { HeartHandshake, ArrowRight } from 'lucide-react';
 import { PATHS } from '../../app/router/paths';
 import {
   maskDonorName,
@@ -17,143 +13,136 @@ export const GalleryDonationPanel: React.FC = () => {
   const loopDonors = [...donors, ...donors];
 
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-[#141816] via-[#111513] to-[#171214] border border-neutral-800/90 p-5 sm:p-8 space-y-6 shadow-2xl overflow-hidden">
-      {/* Top Section: Inviting CTA + Humanitarian Vector Graphic */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-7 space-y-4">
-          <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug">
-            Mereka Berhasil Selamat. Kini Saatnya Bantu Mereka Bertahan di Posko.
-          </h3>
-          <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-xl">
-            Setiap foto di galeri ini adalah nyawa yang tertolong. Mari ulurkan bantuan mulai Rp 5.000 melalui metode pembayaran apa pun untuk membantu kebutuhan pangan, medis, dan pengungsian.
-          </p>
-          <div className="pt-1">
-            <Link
-              to={PATHS.PUBLIC.DONATE}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-extrabold transition-all shadow-lg"
-            >
-              <HeartHandshake className="w-4 h-4" />
-              <span>Donasi Sekarang</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
+    <div className="relative rounded-3xl bg-[#111513] border border-neutral-800/90 px-5 py-10 sm:px-10 sm:py-12 shadow-2xl overflow-hidden">
+      {/* Full-Bleed Background Humanitarian Graphic (Low Opacity so Text & CTA Stay Crisp) */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1200 420"
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 w-full h-full opacity-35 select-none"
+        fill="none"
+      >
+        <defs>
+          <radialGradient id="homeDonFullGlowCenter" cx="50%" cy="46%" r="48%">
+            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.45" />
+            <stop offset="52%" stopColor="#BE123C" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#111513" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="homeDonFullGlowLeft" cx="18%" cy="25%" r="36%">
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#111513" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="homeDonFullGlowRight" cx="82%" cy="72%" r="36%">
+            <stop offset="0%" stopColor="#10B981" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#111513" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="homeDonFullWave" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0" />
+            <stop offset="22%" stopColor="#FB7185" stopOpacity="0.7" />
+            <stop offset="50%" stopColor="#F59E0B" stopOpacity="0.55" />
+            <stop offset="78%" stopColor="#10B981" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+          </linearGradient>
+        </defs>
 
-        {/* Right: Elegant Humanitarian Solidarity Vector Graphic */}
-        <div className="lg:col-span-5 flex justify-center lg:justify-end">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 380 200"
-            className="w-full max-w-[360px] h-auto overflow-visible"
-            fill="none"
+        <rect width="1200" height="420" fill="url(#homeDonFullGlowCenter)" />
+        <circle cx="210" cy="105" r="220" fill="url(#homeDonFullGlowLeft)" />
+        <circle cx="990" cy="300" r="220" fill="url(#homeDonFullGlowRight)" />
+
+        {/* Sweeping Full-Width Solidarity Waves */}
+        <path
+          d="M-40 285 C 180 155, 360 355, 600 205 C 820 75, 1000 245, 1240 120"
+          stroke="url(#homeDonFullWave)"
+          strokeWidth="2.2"
+        />
+        <path
+          d="M-40 330 C 200 205, 390 390, 620 248 C 840 115, 1020 280, 1240 165"
+          stroke="url(#homeDonFullWave)"
+          strokeOpacity="0.5"
+          strokeWidth="1.5"
+          strokeDasharray="6 8"
+        />
+        <path
+          d="M-20 125 C 210 45, 420 190, 650 92 C 860 15, 1040 125, 1220 58"
+          stroke="url(#homeDonFullWave)"
+          strokeOpacity="0.4"
+          strokeWidth="1.2"
+        />
+
+        {/* Large Concentric Protective Rings */}
+        <circle cx="600" cy="190" r="115" stroke="#FB7185" strokeOpacity="0.28" strokeWidth="1.4" />
+        <circle cx="600" cy="190" r="175" stroke="#FFFFFF" strokeOpacity="0.14" strokeWidth="1.1" strokeDasharray="4 8" />
+        <circle cx="600" cy="190" r="245" stroke="#FB7185" strokeOpacity="0.12" strokeWidth="1" />
+
+        {/* Central Heart Emblem */}
+        <path
+          d="M600 232 C600 232 552 203 552 169 C552 153 564.5 141 580 141 C589.6 141 597.8 145.8 600 152.6 C602.2 145.8 610.4 141 620 141 C635.5 141 648 153 648 169 C648 203 600 232 600 232 Z"
+          fill="#E11D48"
+          fillOpacity="0.32"
+          stroke="#FDA4AF"
+          strokeOpacity="0.65"
+          strokeWidth="1.6"
+        />
+
+        {/* Floating Constellation Nodes */}
+        <circle cx="245" cy="195" r="4.5" fill="#FB7185" />
+        <circle cx="435" cy="268" r="3.5" fill="#F59E0B" />
+        <circle cx="775" cy="138" r="4.5" fill="#10B981" />
+        <circle cx="965" cy="196" r="4" fill="#FB7185" />
+        <circle cx="330" cy="88" r="3" fill="#E5E7EB" fillOpacity="0.6" />
+        <circle cx="880" cy="298" r="3.5" fill="#F59E0B" fillOpacity="0.7" />
+      </svg>
+
+      {/* Soft Vignette Overlay for Maximum Readability */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#111513]/35 via-transparent to-[#111513]/65" />
+
+      {/* Centered Content: Title, Subtitle, & CTA Button */}
+      <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto space-y-4">
+        <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug drop-shadow-sm">
+          Mereka Berhasil Selamat. Kini Saatnya Bantu Mereka Bertahan di Posko.
+        </h3>
+        <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-xl">
+          Setiap foto di galeri ini adalah nyawa yang tertolong. Mari ulurkan bantuan mulai Rp 5.000 melalui metode pembayaran apa pun untuk membantu kebutuhan pangan, medis, dan pengungsian.
+        </p>
+        <div className="pt-1">
+          <Link
+            to={PATHS.PUBLIC.DONATE}
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-extrabold transition-all shadow-xl"
           >
-            <defs>
-              <radialGradient id="homeDonGlowRose" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.35" />
-                <stop offset="60%" stopColor="#BE123C" stopOpacity="0.1" />
-                <stop offset="100%" stopColor="#141816" stopOpacity="0" />
-              </radialGradient>
-              <radialGradient id="homeDonGlowAmber" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#141816" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id="homeDonWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#F43F5E" stopOpacity="0" />
-                <stop offset="32%" stopColor="#FB7185" stopOpacity="0.72" />
-                <stop offset="68%" stopColor="#F59E0B" stopOpacity="0.48" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-
-            <circle cx="190" cy="100" r="95" fill="url(#homeDonGlowRose)" />
-            <circle cx="275" cy="70" r="68" fill="url(#homeDonGlowAmber)" />
-
-            {/* Solidarity Wave Ribbons */}
-            <path
-              d="M12 135 C 78 82, 152 162, 226 98 C 280 50, 322 86, 368 54"
-              stroke="url(#homeDonWave)"
-              strokeWidth="2"
-            />
-            <path
-              d="M24 156 C 95 108, 172 176, 244 120 C 294 80, 332 108, 368 82"
-              stroke="url(#homeDonWave)"
-              strokeOpacity="0.45"
-              strokeWidth="1.25"
-              strokeDasharray="4 6"
-            />
-
-            {/* Concentric Protective Rings */}
-            <circle cx="190" cy="100" r="60" stroke="#FB7185" strokeOpacity="0.24" strokeWidth="1.2" />
-            <circle cx="190" cy="100" r="82" stroke="#FFFFFF" strokeOpacity="0.1" strokeWidth="1" strokeDasharray="3 6" />
-
-            {/* Central Heart-Shield Emblem */}
-            <circle cx="190" cy="100" r="36" fill="#1b1518" stroke="#F43F5E" strokeOpacity="0.58" strokeWidth="1.5" />
-            <path
-              d="M190 118 C190 118 170 106 170 92 C170 85.8 175 81 181 81 C184.9 81 188.3 83 190 85.8 C191.7 83 195.1 81 199 81 C205 81 210 85.8 210 92 C210 106 190 118 190 118 Z"
-              fill="#E11D48"
-              fillOpacity="0.92"
-              stroke="#FDA4AF"
-              strokeWidth="1.4"
-            />
-
-            {/* Floating Community Nodes */}
-            <circle cx="106" cy="92" r="4" fill="#FB7185" />
-            <circle cx="272" cy="70" r="4" fill="#F59E0B" />
-            <circle cx="250" cy="146" r="3.5" fill="#10B981" />
-            <circle cx="128" cy="144" r="3" fill="#E5E7EB" fillOpacity="0.65" />
-          </svg>
+            <HeartHandshake className="w-4 h-4" />
+            <span>Donasi Sekarang</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </div>
 
-      {/* Bottom Section: Auto-Scrolling Live Donor History (Masked Name Only, No Amount) */}
-      <div className="pt-2 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-          <Users className="w-4 h-4 text-rose-400" />
-          <span>Jejak Kebaikan Warga yang Telah Berdonasi</span>
-        </div>
-
-        <div
-          className="svx-vertical-ticker-wrap relative h-[210px] overflow-hidden"
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
-            maskImage:
-              'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
-          }}
-        >
-          <div className="svx-vertical-ticker grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3">
-            {loopDonors.map((donor, index) => {
-              const maskedName = maskDonorName(donor.rawName, donor.anonymous);
-              const avatarChar = maskedName.charAt(0).toUpperCase();
-
-              return (
-                <div
-                  key={`${donor.id}-${index}`}
-                  className="p-3.5 rounded-2xl bg-[#0d0f11]/90 border border-neutral-800/90 flex items-start gap-3"
-                >
-                  <div className="w-8 h-8 rounded-full bg-rose-500/20 border border-rose-500/35 text-rose-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {avatarChar}
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-white truncate">
-                        {maskedName}
-                      </span>
-                      <span className="text-[10px] text-neutral-400 shrink-0">
-                        {donor.createdAtLabel}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-rose-300/90 truncate">
-                      {donor.paymentLabel}
-                    </div>
-                    <p className="text-[11px] text-neutral-300 italic line-clamp-1">
-                      "{donor.message}"
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* Bottom Single-Line Boxless Auto-Scrolling Donor History */}
+      <div
+        className="svx-horizontal-ticker-wrap relative z-10 mt-8 overflow-hidden py-1"
+        style={{
+          WebkitMaskImage:
+            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+          maskImage:
+            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+        }}
+      >
+        <div className="svx-horizontal-ticker flex items-center gap-8 w-max">
+          {loopDonors.map((donor, index) => {
+            const maskedName = maskDonorName(donor.rawName, donor.anonymous);
+            return (
+              <div
+                key={`${donor.id}-${index}`}
+                className="inline-flex items-center gap-2.5 whitespace-nowrap text-xs text-neutral-200"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
+                <span className="font-bold text-white">{maskedName}</span>
+                <span className="text-neutral-400">({donor.paymentLabel})</span>
+                <span className="text-neutral-300 italic max-w-[260px] truncate">
+                  "{donor.message}"
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

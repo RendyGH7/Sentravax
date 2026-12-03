@@ -487,3 +487,20 @@ html.dark #root h3:not(:where([data-dark-media], [data-dark-media] *)) {
   animation-play-state: paused;
 }
 
+@keyframes svxHorizontalTicker {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.svx-horizontal-ticker {
+  animation: svxHorizontalTicker 36s linear infinite;
+}
+
+.svx-horizontal-ticker-wrap:hover .svx-horizontal-ticker {
+  animation-play-state: paused;
+}
+
