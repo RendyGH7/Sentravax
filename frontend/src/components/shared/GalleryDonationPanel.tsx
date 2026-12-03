@@ -106,16 +106,10 @@ export const GalleryDonationPanel: React.FC = () => {
       </div>
 
       {/* Bottom Section: Auto-Scrolling Live Donor History (Masked Name Only, No Amount) */}
-      <div className="pt-5 border-t border-neutral-800 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-            <Users className="w-4 h-4 text-rose-400" />
-            <span>Jejak Kebaikan Warga yang Telah Berdonasi</span>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Terus Mengalir</span>
-          </span>
+      <div className="pt-2 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+          <Users className="w-4 h-4 text-rose-400" />
+          <span>Jejak Kebaikan Warga yang Telah Berdonasi</span>
         </div>
 
         <div
