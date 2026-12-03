@@ -123,14 +123,11 @@ export const GalleryDonationPanel: React.FC = () => {
       {/* Soft Vignette Overlay for Maximum Readability */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#111513]/35 via-transparent to-[#111513]/65" />
 
-      {/* Centered Content: Title, Subtitle, & CTA Button */}
+      {/* Centered Content: Title & CTA Button */}
       <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto space-y-4">
         <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug drop-shadow-sm">
           Selamat Saja Belum Cukup. Mari Bantu Mereka Bangkit.
         </h3>
-        <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-md">
-          Satu kebaikan Anda hari ini adalah harapan hidup bagi saudara kita di pengungsian.
-        </p>
         <div className="pt-1">
           <Link
             to={PATHS.PUBLIC.DONATE}
@@ -211,6 +208,11 @@ export const GalleryDonationPanel: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Bottom Centered Motivating Paragraph */}
+      <p className="relative z-10 mt-6 text-center text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-2xl mx-auto">
+        Satu kebaikan Anda hari ini adalah harapan hidup bagi saudara kita di pengungsian—membantu menghadirkan makanan hangat, air bersih, obat-obatan, dan tempat berlindung yang layak agar mereka bisa segera pulih dan bangkit kembali.
+      </p>
     </div>
   );
 };
