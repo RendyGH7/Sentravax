@@ -15,15 +15,15 @@ const SLOT_OFFSETS = [-2, -1, 0, 1, 2] as const;
 const getSlotTransform = (offset: number) => {
   switch (offset) {
     case 0:
-      return { y: 0, scale: 1.12, opacity: 1 };
+      return { y: 0, scale: 1.04, opacity: 1 };
     case -1:
-      return { y: -46, scale: 0.94, opacity: 0.6 };
+      return { y: -41, scale: 0.9, opacity: 0.56 };
     case 1:
-      return { y: 46, scale: 0.94, opacity: 0.6 };
+      return { y: 41, scale: 0.9, opacity: 0.56 };
     case -2:
-      return { y: -90, scale: 0.84, opacity: 0 };
+      return { y: -80, scale: 0.82, opacity: 0 };
     default:
-      return { y: 90, scale: 0.84, opacity: 0 };
+      return { y: 80, scale: 0.82, opacity: 0 };
   }
 };
 
@@ -146,7 +146,7 @@ export const GalleryDonationPanel: React.FC = () => {
       {/* Bottom 3-Row Vertical Spotlight Scroll (Bottom-to-Top, Middle Row Larger, Boxless) */}
       {donors.length > 0 && (
         <div
-          className="relative z-10 mt-8 h-[156px] overflow-hidden flex items-center justify-center select-none"
+          className="relative z-10 mt-8 h-[138px] overflow-hidden flex items-center justify-center select-none"
           style={{
             WebkitMaskImage:
               'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
@@ -178,13 +178,13 @@ export const GalleryDonationPanel: React.FC = () => {
                     loading="lazy"
                     className={`rounded-full object-cover shrink-0 transition-all ${
                       isCenter
-                        ? 'w-7 h-7 ring-2 ring-rose-400/75 shadow-sm'
+                        ? 'w-6 h-6 ring-2 ring-rose-400/75 shadow-sm'
                         : 'w-5 h-5 ring-1 ring-white/20 opacity-85'
                     }`}
                   />
                   <span
                     className={`font-bold transition-colors ${
-                      isCenter ? 'text-base sm:text-lg text-white' : 'text-xs sm:text-sm text-neutral-300'
+                      isCenter ? 'text-sm sm:text-base text-white' : 'text-xs text-neutral-300'
                     }`}
                   >
                     {maskedName}
@@ -192,15 +192,15 @@ export const GalleryDonationPanel: React.FC = () => {
                   <span
                     className={
                       isCenter
-                        ? 'text-sm sm:text-base text-rose-300/95 font-medium'
-                        : 'text-xs text-neutral-400'
+                        ? 'text-xs sm:text-sm text-rose-300/95 font-medium'
+                        : 'text-[11px] text-neutral-400'
                     }
                   >
                     • {donor.paymentLabel}
                   </span>
                   <span
                     className={`hidden sm:inline italic truncate ${
-                      isCenter ? 'text-sm sm:text-base text-neutral-200 max-w-[340px]' : 'text-xs text-neutral-400 max-w-[300px]'
+                      isCenter ? 'text-xs sm:text-sm text-neutral-200 max-w-[310px]' : 'text-[11px] text-neutral-400 max-w-[270px]'
                     }`}
                   >
                     "{donor.message}"
