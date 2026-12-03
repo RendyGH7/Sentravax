@@ -92,6 +92,33 @@ export const INITIAL_DONORS: DonorEntry[] = [
     message: 'Lekas membaik untuk seluruh wilayah terdampak.',
     createdAtLabel: '1 jam lalu',
   },
+  {
+    id: 'seed-6',
+    rawName: 'Ahmad Fauzan',
+    anonymous: false,
+    campaignTitle: 'Logistik Pangan & Air Bersih',
+    paymentLabel: 'BRI BRIVA',
+    message: 'Semoga dapur umum di lokasi pengungsian selalu tercukupi.',
+    createdAtLabel: '1 jam lalu',
+  },
+  {
+    id: 'seed-7',
+    rawName: 'Nadia Kusuma',
+    anonymous: false,
+    campaignTitle: 'Paket Keluarga, Lansia & Balita',
+    paymentLabel: 'ShopeePay',
+    message: 'Kirim doa terbaik untuk anak-anak dan orang tua di posko.',
+    createdAtLabel: '2 jam lalu',
+  },
+  {
+    id: 'seed-8',
+    rawName: 'Hamba Allah',
+    anonymous: true,
+    campaignTitle: 'Posko Medis & Tenda Pengungsian',
+    paymentLabel: 'QRIS Nasional',
+    message: 'Semoga tim medis dan relawan selalu diberi kesehatan.',
+    createdAtLabel: '3 jam lalu',
+  },
 ];
 
 /**

@@ -470,3 +470,20 @@ html.dark #root h3:not(:where([data-dark-media], [data-dark-media] *)) {
   color: #FB7185 !important;
 }
 
+@keyframes svxVerticalTicker {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+.svx-vertical-ticker {
+  animation: svxVerticalTicker 28s linear infinite;
+}
+
+.svx-vertical-ticker-wrap:hover .svx-vertical-ticker {
+  animation-play-state: paused;
+}
+
