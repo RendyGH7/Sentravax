@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ScrollWordTitle } from '../../components/shared/ScrollWordTitle';
@@ -164,17 +164,10 @@ function getShelterStatusBadge(status: string) {
 
 export const PublicDisastersPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'shelters' ? 'shelters' : 'disasters';
-  const [activeTab, setActiveTab] = useState<'disasters' | 'shelters'>(initialTab);
-
-  // Sync tab with ?tab=shelters query param
-  useEffect(() => {
-    const paramTab = searchParams.get('tab') === 'shelters' ? 'shelters' : 'disasters';
-    setActiveTab(paramTab);
-  }, [searchParams]);
+  const activeTab: 'disasters' | 'shelters' =
+    searchParams.get('tab') === 'shelters' ? 'shelters' : 'disasters';
 
   const handleSwitchTab = (tab: 'disasters' | 'shelters') => {
-    setActiveTab(tab);
     if (tab === 'shelters') {
       setSearchParams({ tab: 'shelters' }, { replace: true });
     } else {
@@ -239,25 +232,29 @@ export const PublicDisastersPage: React.FC = () => {
   }, []);
 
   // Load shelters
-  const loadShelters = useCallback(async () => {
-    setSheltersLoading(true);
-    try {
-      const res = await publicService.getShelters({
-        facility_type: facilityFilter === 'all' ? undefined : (facilityFilter as FacilityType),
-        wheelchair_accessible: accessibleOnly ? true : undefined,
-        per_page: 50,
-      });
-      setShelters(res.data || []);
-    } catch {
-      // Offline cache handles fallback silently when available
-    } finally {
-      setSheltersLoading(false);
-    }
-  }, [facilityFilter, accessibleOnly]);
-
   useEffect(() => {
-    void loadShelters();
-  }, [loadShelters]);
+    let mounted = true;
+    const fetchShelters = async () => {
+      try {
+        const res = await publicService.getShelters({
+          facility_type: facilityFilter === 'all' ? undefined : (facilityFilter as FacilityType),
+          wheelchair_accessible: accessibleOnly ? true : undefined,
+          per_page: 50,
+        });
+        if (mounted) {
+          setShelters(res.data || []);
+        }
+      } catch {
+        // Offline cache handles fallback silently when available
+      } finally {
+        if (mounted) setSheltersLoading(false);
+      }
+    };
+    void fetchShelters();
+    return () => {
+      mounted = false;
+    };
+  }, [facilityFilter, accessibleOnly]);
 
   // Load disaster events
   useEffect(() => {
