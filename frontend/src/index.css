@@ -506,15 +506,15 @@ html.dark #root h3:not(:where([data-dark-media], [data-dark-media] *)) {
 
 @keyframes svxDonorStreamDown {
   0% {
-    transform: translateY(-50%);
+    transform: translate3d(0, -50%, 0);
   }
   100% {
-    transform: translateY(0%);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .svx-donor-stream-down {
-  animation: svxDonorStreamDown 36s linear infinite;
+  animation: svxDonorStreamDown 42s linear infinite;
   will-change: transform;
 }
 

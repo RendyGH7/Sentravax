@@ -169,6 +169,16 @@ export const PublicDonationPage: React.FC = () => {
 
   const maskedPreview = maskDonorName(donorName || 'Warga Peduli', isAnonymous);
 
+  // Ensure each marquee half has at least 12 cards so it always exceeds the container height
+  const streamHalfItems = useMemo(() => {
+    if (donors.length === 0) return [];
+    const items: DonorEntry[] = [];
+    while (items.length < 12) {
+      items.push(...donors);
+    }
+    return items;
+  }, [donors]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6 text-neutral-100">
       {/* Clean Visual Hero with Custom Humanitarian Artwork */}
@@ -386,41 +396,45 @@ export const PublicDonationPage: React.FC = () => {
             }}
           >
             <div className="lg:absolute lg:inset-x-0 lg:top-0">
-              <div className="svx-donor-stream-down flex flex-col gap-3 pb-3">
-              {[...donors, ...donors].map((donor, idx) => {
-                const maskedName = maskDonorName(donor.rawName, donor.anonymous);
-                const avatarIndex = idx % donors.length;
+              <div className="svx-donor-stream-down">
+                {[0, 1].map((copyIdx) => (
+                  <div key={copyIdx} className="flex flex-col gap-3 pb-3">
+                    {streamHalfItems.map((donor, idx) => {
+                      const maskedName = maskDonorName(donor.rawName, donor.anonymous);
+                      const avatarIndex = idx % donors.length;
 
-                return (
-                  <div
-                    key={`${donor.id}-${idx}`}
-                    className="p-3.5 rounded-2xl bg-[#0d0f11]/85 border border-white/10 space-y-2"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={getDonorAvatarUrl(donor.id, avatarIndex)}
-                        alt={maskedName}
-                        loading="lazy"
-                        className="w-9 h-9 rounded-full object-cover ring-1 ring-rose-400/50 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate">
-                          {maskedName}
-                        </div>
-                        <div className="text-[10px] text-neutral-400 truncate">
-                          {donor.paymentLabel} • {donor.createdAtLabel}
-                        </div>
-                      </div>
-                    </div>
+                      return (
+                        <div
+                          key={`${copyIdx}-${donor.id}-${idx}`}
+                          className="p-3.5 rounded-2xl bg-[#0d0f11]/85 border border-white/10 space-y-2"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={getDonorAvatarUrl(donor.id, avatarIndex)}
+                              alt={maskedName}
+                              loading="lazy"
+                              className="w-9 h-9 rounded-full object-cover ring-1 ring-rose-400/50 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white truncate">
+                                {maskedName}
+                              </div>
+                              <div className="text-[10px] text-neutral-400 truncate">
+                                {donor.paymentLabel} • {donor.createdAtLabel}
+                              </div>
+                            </div>
+                          </div>
 
-                    {donor.message && (
-                      <p className="text-xs text-neutral-300 italic leading-relaxed border-l-2 border-rose-500/40 pl-2.5">
-                        "{donor.message}"
-                      </p>
-                    )}
+                          {donor.message && (
+                            <p className="text-xs text-neutral-300 italic leading-relaxed border-l-2 border-rose-500/40 pl-2.5">
+                              "{donor.message}"
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                ))}
               </div>
             </div>
           </div>
