@@ -5,7 +5,6 @@ import {
   LocateFixed,
   ShieldCheck,
   AlertTriangle,
-  MapPin,
   Compass,
   Phone,
   Accessibility,
@@ -207,6 +206,22 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }
   useEffect(() => {
     void fetchRouteData();
   }, [fetchRouteData]);
+
+  // Auto-detect user's live GPS on mount silently so routing starts from their real location
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setSelectedShelterId(null);
+        setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setOriginLabel('Lokasi GPS Perangkat');
+      },
+      () => {
+        // Keep last saved/default coordinates silently if GPS permission is not granted
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  }, []);
 
   useEffect(() => {
     try {
@@ -727,36 +742,6 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }
                       </button>
                     );
                   })}
-                </div>
-
-                {/* Origin Selector */}
-                <div className={`${subtleSurfaceCls} rounded-xl px-3 py-2 flex items-center justify-between gap-2`}>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                    <span className="text-xs font-semibold truncate">{originLabel}</span>
-                  </div>
-                  <select
-                    aria-label="Pilih kota asal"
-                    value=""
-                    onChange={(e) => {
-                      const city = CITY_ORIGIN_PRESETS.find((c) => c.id === e.target.value);
-                      if (city) {
-                        setSelectedShelterId(null);
-                        setOrigin({ lat: city.lat, lng: city.lng });
-                        setOriginLabel(`${city.label} (${city.regionHint})`);
-                      }
-                    }}
-                    className="bg-transparent text-[11px] font-bold text-rose-500 focus:outline-none cursor-pointer shrink-0"
-                  >
-                    <option value="" disabled>
-                      Ubah Kota
-                    </option>
-                    {CITY_ORIGIN_PRESETS.map((city) => (
-                      <option key={city.id} value={city.id} className="text-black">
-                        {city.label}
-                      </option>
-                    ))}
-                  </select>
                 </div>
 
                 {/* Panel Sub-Tabs: Shelter Recommendations vs Turn-by-Turn Steps */}

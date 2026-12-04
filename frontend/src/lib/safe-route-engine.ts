@@ -320,23 +320,17 @@ export const evaluateAndRankShelters = (
             : `Jalur melintas dekat tepi radius ${nearHazards[0]?.hazardName || 'bahaya'}.`;
       }
 
-      // Lower score = higher priority
-      let score = effectiveDistanceKm;
-      if (shelter.operational_status === 'closed') score += 500;
-      else if (shelter.operational_status === 'full') score += 350;
-      else if (shelter.operational_status === 'standby') score += 12;
-
-      if (shelterInsideHazard) score += 220;
-      else if (intersectingHazards.length > 0) score += 28;
-      else if (nearHazards.length > 0) score += 8;
+      // Sort nearest available shelters first; only penalize closed/full or non-accessible in Disabilitas mode
+      let score = rawDistanceKm;
+      if (shelter.operational_status === 'closed') score += 5000;
+      else if (shelter.operational_status === 'full') score += 3500;
+      else if (shelter.operational_status === 'standby') score += 2;
 
       if (options.requireAccessible) {
         if (!shelter.wheelchair_accessible && !shelter.elderly_friendly) {
-          score += 90;
+          score += 500;
         }
       }
-
-      if (shelter.is_verified) score -= 1.5;
 
       return {
         shelter,
