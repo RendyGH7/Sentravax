@@ -191,7 +191,7 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
       zoomControl: true,
     });
 
-    const basemap = isUserPortal ? BASEMAP_STYLES.voyager : BASEMAP_STYLES.dark;
+    const basemap = isUserPortal ? BASEMAP_STYLES.osm : BASEMAP_STYLES.dark;
     L.tileLayer(basemap.url, {
       attribution: basemap.attribution,
       maxZoom: basemap.maxZoom,
