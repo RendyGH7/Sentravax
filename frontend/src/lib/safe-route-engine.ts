@@ -42,6 +42,7 @@ export interface EvaluatedShelterRoute {
   cardinalDirection: string;
   walkingMinutes: number;
   drivingMinutes: number;
+  accessibleMinutes: number;
   remainingCapacity: number | null;
   safetyStatus: CorridorSafetyStatus;
   safetyLabel: string;
@@ -285,6 +286,7 @@ export const evaluateAndRankShelters = (
       const effectiveDistanceKm = hasDetour ? rawDistanceKm * 1.22 : rawDistanceKm;
       const walkingMinutes = Math.max(1, Math.round((effectiveDistanceKm / 4.5) * 60));
       const drivingMinutes = Math.max(1, Math.round((effectiveDistanceKm / 28) * 60));
+      const accessibleMinutes = Math.max(1, Math.round((effectiveDistanceKm / 3.2) * 60));
 
       const remainingCapacity =
         typeof shelter.capacity === 'number' && shelter.capacity > 0
@@ -341,6 +343,7 @@ export const evaluateAndRankShelters = (
         cardinalDirection,
         walkingMinutes,
         drivingMinutes,
+        accessibleMinutes,
         remainingCapacity,
         safetyStatus,
         safetyLabel,

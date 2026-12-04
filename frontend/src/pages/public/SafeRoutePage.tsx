@@ -1,31 +1,39 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-  Navigation,
   LocateFixed,
   ShieldCheck,
   AlertTriangle,
   MapPin,
-  Clock,
   Compass,
   Phone,
-  ExternalLink,
   Accessibility,
   Footprints,
   Car,
   WifiOff,
   CheckCircle2,
-  Route,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Minus,
+  Layers,
+  Navigation2,
+  CornerUpRight,
+  CornerUpLeft,
+  ArrowUp,
+  Flag,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTheme } from '../../app/context/theme-context';
 import { publicService } from '../../services/public-service';
 import type { GeoJsonFeatureCollection } from '../../types';
 import type { ShelterItem } from '../../types/shelter';
 import {
   BASEMAP_STYLES,
   INDONESIA_BOUNDS,
+  type BasemapStyle,
 } from '../../components/map/map-config';
 import {
   CITY_ORIGIN_PRESETS,
@@ -34,6 +42,12 @@ import {
   type EvaluatedShelterRoute,
   type LatLngPoint,
 } from '../../lib/safe-route-engine';
+import {
+  buildOfflineCorridorRoute,
+  fetchSafeRoadRoute,
+  type ComputedRoadRoute,
+  type RouteTravelMode,
+} from '../../lib/road-routing';
 
 const ORIGIN_STORAGE_KEY = 'svx_safe_route_origin_v1';
 
@@ -41,22 +55,31 @@ interface SafeRoutePageProps {
   variant?: 'public' | 'user';
 }
 
-const loadSavedOrigin = (): LatLngPoint => {
+const loadSavedOrigin = (): { point: LatLngPoint; label: string } => {
   if (typeof window === 'undefined') {
-    return { lat: CITY_ORIGIN_PRESETS[0].lat, lng: CITY_ORIGIN_PRESETS[0].lng };
+    return {
+      point: { lat: CITY_ORIGIN_PRESETS[0].lat, lng: CITY_ORIGIN_PRESETS[0].lng },
+      label: `${CITY_ORIGIN_PRESETS[0].label} (${CITY_ORIGIN_PRESETS[0].regionHint})`,
+    };
   }
   try {
     const raw = localStorage.getItem(ORIGIN_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LatLngPoint>;
+      const parsed = JSON.parse(raw) as Partial<LatLngPoint & { label?: string }>;
       if (Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)) {
-        return { lat: Number(parsed.lat), lng: Number(parsed.lng) };
+        return {
+          point: { lat: Number(parsed.lat), lng: Number(parsed.lng) },
+          label: parsed.label || 'Titik Terakhir Anda',
+        };
       }
     }
   } catch {
     // Ignore storage read errors
   }
-  return { lat: CITY_ORIGIN_PRESETS[0].lat, lng: CITY_ORIGIN_PRESETS[0].lng };
+  return {
+    point: { lat: CITY_ORIGIN_PRESETS[0].lat, lng: CITY_ORIGIN_PRESETS[0].lng },
+    label: `${CITY_ORIGIN_PRESETS[0].label} (${CITY_ORIGIN_PRESETS[0].regionHint})`,
+  };
 };
 
 const createOriginIcon = (): L.DivIcon =>
@@ -64,8 +87,8 @@ const createOriginIcon = (): L.DivIcon =>
     className: 'svx-safe-origin-pin',
     html: `
       <div style="position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center;">
-        <span style="position:absolute;inset:0;border-radius:9999px;background:rgba(59,130,246,0.3);animation:ping 1.8s cubic-bezier(0,0,0.2,1) infinite;"></span>
-        <span style="position:relative;width:14px;height:14px;border-radius:9999px;background:#2563EB;border:2.5px solid #FFFFFF;box-shadow:0 2px 10px rgba(0,0,0,0.5);"></span>
+        <span style="position:absolute;inset:0;border-radius:9999px;background:rgba(37,99,235,0.28);animation:ping 1.8s cubic-bezier(0,0,0.2,1) infinite;"></span>
+        <span style="position:relative;width:14px;height:14px;border-radius:9999px;background:#2563EB;border:2.5px solid #FFFFFF;box-shadow:0 2px 10px rgba(0,0,0,0.45);"></span>
       </div>
     `,
     iconSize: [30, 30],
@@ -79,7 +102,9 @@ const createShelterPinIcon = (
   const color =
     status === 'safe' ? '#10B981' : status === 'caution' ? '#F59E0B' : '#EF4444';
   const size = isSelected ? 22 : 15;
-  const ring = isSelected ? '0 0 0 5px rgba(255,255,255,0.35), 0 4px 12px rgba(0,0,0,0.5)' : '0 2px 6px rgba(0,0,0,0.45)';
+  const ring = isSelected
+    ? '0 0 0 5px rgba(255,255,255,0.45), 0 4px 12px rgba(0,0,0,0.5)'
+    : '0 2px 6px rgba(0,0,0,0.45)';
 
   return L.divIcon({
     className: 'svx-safe-shelter-pin',
@@ -89,26 +114,65 @@ const createShelterPinIcon = (
   });
 };
 
-export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public' }) => {
-  const isUserPortal = variant === 'user';
+const createRouteEtaBadgeIcon = (
+  minutes: number,
+  distanceKm: number,
+  isRoadAccurate: boolean
+): L.DivIcon =>
+  L.divIcon({
+    className: 'svx-route-eta-badge',
+    html: `
+      <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:#1E40AF;color:#FFFFFF;font-family:system-ui,sans-serif;font-size:11px;font-weight:800;white-space:nowrap;border:1.5px solid rgba(255,255,255,0.85);box-shadow:0 6px 18px rgba(0,0,0,0.38);">
+        <span>${minutes} mnt</span>
+        <span style="opacity:0.7;">•</span>
+        <span>${distanceKm.toFixed(1)} km</span>
+        ${!isRoadAccurate ? '<span style="font-size:9px;opacity:0.85;">(Offline)</span>' : ''}
+      </div>
+    `,
+    iconSize: [0, 0],
+    iconAnchor: [48, 16],
+  });
 
-  const [origin, setOrigin] = useState<LatLngPoint>(loadSavedOrigin);
-  const [originLabel, setOriginLabel] = useState<string>('Jakarta Pusat (Default)');
-  const [travelMode, setTravelMode] = useState<'walk' | 'drive'>('walk');
-  const [requireAccessible, setRequireAccessible] = useState(false);
+const formatStepDistance = (meters: number): string =>
+  meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.max(10, meters)} m`;
+
+const StepManeuverIcon: React.FC<{ type: string; modifier?: string }> = ({
+  type,
+  modifier,
+}) => {
+  if (type === 'arrive') return <Flag className="w-3.5 h-3.5 text-emerald-500 shrink-0" />;
+  if (modifier?.includes('left')) return <CornerUpLeft className="w-3.5 h-3.5 text-sky-400 shrink-0" />;
+  if (modifier?.includes('right')) return <CornerUpRight className="w-3.5 h-3.5 text-sky-400 shrink-0" />;
+  return <ArrowUp className="w-3.5 h-3.5 text-neutral-400 shrink-0" />;
+};
+
+export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }) => {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark' || variant === 'public';
+
+  const initialOrigin = useMemo(() => loadSavedOrigin(), []);
+  const [origin, setOrigin] = useState<LatLngPoint>(initialOrigin.point);
+  const [originLabel, setOriginLabel] = useState<string>(initialOrigin.label);
+  const [travelMode, setTravelMode] = useState<RouteTravelMode>('walk');
   const [isLocatingGps, setIsLocatingGps] = useState(false);
 
   const [shelters, setShelters] = useState<ShelterItem[]>([]);
   const [mapFeatures, setMapFeatures] = useState<GeoJsonFeatureCollection | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [isRoutingRoad, setIsRoutingRoad] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+
   const [selectedShelterId, setSelectedShelterId] = useState<number | null>(null);
-  const [showAllShelters, setShowAllShelters] = useState(false);
+  const [activeRoadRoute, setActiveRoadRoute] = useState<ComputedRoadRoute | null>(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelTab, setPanelTab] = useState<'shelters' | 'steps'>('shelters');
+  const [basemapId, setBasemapId] = useState<BasemapStyle>('osm');
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const dynamicLayerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
@@ -122,46 +186,47 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
     };
   }, []);
 
-  const fetchRouteData = async () => {
-    setIsLoading(true);
+  const fetchRouteData = useCallback(async () => {
+    setIsLoadingData(true);
     try {
       const [shelterRes, featureRes] = await Promise.allSettled([
         publicService.getShelters({ per_page: 50 }),
         publicService.getMapFeatures(),
       ]);
-
       if (shelterRes.status === 'fulfilled') {
-        const list = shelterRes.value?.data || [];
-        setShelters(list);
+        setShelters(shelterRes.value?.data || []);
       }
       if (featureRes.status === 'fulfilled') {
         setMapFeatures(featureRes.value);
       }
     } finally {
-      setIsLoading(false);
+      setIsLoadingData(false);
     }
-  };
-
-  useEffect(() => {
-    void fetchRouteData();
   }, []);
 
   useEffect(() => {
+    void fetchRouteData();
+  }, [fetchRouteData]);
+
+  useEffect(() => {
     try {
-      localStorage.setItem(ORIGIN_STORAGE_KEY, JSON.stringify(origin));
+      localStorage.setItem(
+        ORIGIN_STORAGE_KEY,
+        JSON.stringify({ lat: origin.lat, lng: origin.lng, label: originLabel })
+      );
     } catch {
       // Ignore storage write errors
     }
-  }, [origin]);
+  }, [origin, originLabel]);
 
   const hazardZones = useMemo(() => extractActiveHazardZones(mapFeatures), [mapFeatures]);
 
   const rankedRoutes = useMemo(
     () =>
       evaluateAndRankShelters(origin, shelters, hazardZones, {
-        requireAccessible,
+        requireAccessible: travelMode === 'accessible',
       }),
-    [origin, shelters, hazardZones, requireAccessible]
+    [origin, shelters, hazardZones, travelMode]
   );
 
   const selectedRoute = useMemo(() => {
@@ -173,26 +238,71 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
     return rankedRoutes[0];
   }, [rankedRoutes, selectedShelterId]);
 
-  const visibleRoutes = useMemo(
-    () => (showAllShelters ? rankedRoutes.slice(0, 8) : rankedRoutes.slice(0, 3)),
-    [rankedRoutes, showAllShelters]
-  );
+  // Fetch detailed road-following route (with hazard detour + offline cache fallback)
+  useEffect(() => {
+    if (!selectedRoute) {
+      setActiveRoadRoute(null);
+      return;
+    }
 
-  // Initialize Leaflet Map once
+    const controller = new AbortController();
+    const dest: LatLngPoint = {
+      lat: Number(selectedRoute.shelter.latitude),
+      lng: Number(selectedRoute.shelter.longitude),
+    };
+
+    // Immediate offline corridor preview while road geometry loads
+    setActiveRoadRoute(
+      buildOfflineCorridorRoute(
+        origin,
+        dest,
+        selectedRoute.waypoints,
+        travelMode,
+        selectedRoute.hasDetour
+      )
+    );
+    setIsRoutingRoad(true);
+
+    void fetchSafeRoadRoute(
+      origin,
+      dest,
+      selectedRoute.waypoints,
+      hazardZones,
+      travelMode,
+      selectedRoute.hasDetour,
+      controller.signal
+    )
+      .then((computed) => {
+        if (!controller.signal.aborted) {
+          setActiveRoadRoute(computed);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsRoutingRoad(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [origin, selectedRoute, hazardZones, travelMode]);
+
+  // Initialize Leaflet Map once (zoomControl disabled — we render sleek floating controls)
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
       center: [origin.lat, origin.lng],
-      zoom: 11,
+      zoom: 12,
       minZoom: 4,
       maxZoom: 18,
       maxBounds: INDONESIA_BOUNDS,
-      zoomControl: true,
+      zoomControl: false,
     });
 
-    const basemap = isUserPortal ? BASEMAP_STYLES.osm : BASEMAP_STYLES.dark;
-    L.tileLayer(basemap.url, {
+    const basemap = BASEMAP_STYLES[basemapId];
+    const tileLayer = L.tileLayer(basemap.url, {
       attribution: basemap.attribution,
       maxZoom: basemap.maxZoom,
       maxNativeZoom: basemap.maxNativeZoom,
@@ -206,21 +316,54 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
       setOriginLabel(
         `Titik Peta (${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)})`
       );
-      toast.success('Titik asal evakuasi diperbarui.');
+      toast.success('Titik asal evakuasi dipindahkan.');
     });
 
     mapInstanceRef.current = map;
+    tileLayerRef.current = tileLayer;
     dynamicLayerRef.current = dynamicLayer;
 
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      tileLayerRef.current = null;
       dynamicLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isUserPortal]);
+  }, []);
 
-  // Render markers, hazard circles, and corridor polyline whenever data/selection changes
+  // Switch basemap dynamically
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const basemap = BASEMAP_STYLES[basemapId];
+    tileLayerRef.current = L.tileLayer(basemap.url, {
+      attribution: basemap.attribution,
+      maxZoom: basemap.maxZoom,
+      maxNativeZoom: basemap.maxNativeZoom,
+      subdomains: basemap.subdomains || 'abc',
+    }).addTo(map);
+  }, [basemapId]);
+
+  const fitActiveRouteBounds = useCallback(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const coords =
+      activeRoadRoute?.coordinates || selectedRoute?.waypoints || [[origin.lat, origin.lng]];
+    const bounds = L.latLngBounds(coords);
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, {
+        paddingTopLeft: [panelOpen ? 390 : 48, 64],
+        paddingBottomRight: [48, 64],
+        maxZoom: 15,
+      });
+    }
+  }, [activeRoadRoute, selectedRoute, origin, panelOpen]);
+
+  // Draw hazard zones, origin, shelters, alternative routes, and active road route
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layer = dynamicLayerRef.current;
@@ -236,7 +379,7 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
         radius: zone.radiusKm * 1000,
         color,
         weight: 1.5,
-        opacity: 0.75,
+        opacity: 0.8,
         fillColor: color,
         fillOpacity: 0.16,
         dashArray: '5 5',
@@ -248,12 +391,66 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
         .addTo(layer);
     });
 
-    // 2. Origin Marker
+    // 2. Alternative faint routes (#2 and #3)
+    rankedRoutes.slice(0, 3).forEach((route) => {
+      if (selectedRoute && route.shelter.id === selectedRoute.shelter.id) return;
+      L.polyline(route.waypoints, {
+        color: '#64748B',
+        weight: 3,
+        opacity: 0.45,
+        dashArray: '6 6',
+      }).addTo(layer);
+    });
+
+    // 3. Active Road Route (Google Maps-style casing + crisp solid blue/emerald line + ETA badge)
+    if (selectedRoute) {
+      const routeCoords = activeRoadRoute?.coordinates || selectedRoute.waypoints;
+      const routeColor =
+        selectedRoute.safetyStatus === 'avoid'
+          ? '#EF4444'
+          : activeRoadRoute?.avoidsHazard || selectedRoute.hasDetour
+          ? '#F59E0B'
+          : '#2563EB';
+
+      // White outer casing
+      L.polyline(routeCoords, {
+        color: '#FFFFFF',
+        weight: 8,
+        opacity: 0.85,
+        lineJoin: 'round',
+        lineCap: 'round',
+      }).addTo(layer);
+
+      // Inner route line
+      L.polyline(routeCoords, {
+        color: routeColor,
+        weight: 5,
+        opacity: 0.95,
+        lineJoin: 'round',
+        lineCap: 'round',
+        dashArray: activeRoadRoute?.isRoadAccurate ? undefined : '8 6',
+      }).addTo(layer);
+
+      // Inline ETA badge at route midpoint
+      if (routeCoords.length >= 2 && activeRoadRoute) {
+        const midPoint = routeCoords[Math.floor(routeCoords.length / 2)];
+        L.marker(midPoint, {
+          icon: createRouteEtaBadgeIcon(
+            activeRoadRoute.durationMinutes,
+            activeRoadRoute.distanceKm,
+            activeRoadRoute.isRoadAccurate
+          ),
+          interactive: false,
+        }).addTo(layer);
+      }
+    }
+
+    // 4. Origin Pin
     L.marker([origin.lat, origin.lng], { icon: createOriginIcon() })
       .bindTooltip(`Titik Asal: ${originLabel}`, { direction: 'top' })
       .addTo(layer);
 
-    // 3. Shelter Pins
+    // 5. Shelter Pins
     rankedRoutes.slice(0, 12).forEach((route) => {
       const isSelected = selectedRoute?.shelter.id === route.shelter.id;
       const marker = L.marker(
@@ -261,7 +458,7 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
         { icon: createShelterPinIcon(route.safetyStatus, isSelected) }
       );
       marker.bindTooltip(
-        `<strong>${route.shelter.name}</strong><br/>${route.safetyLabel} • ${route.distanceKm.toFixed(1)} km`,
+        `<strong>${route.shelter.name}</strong><br/>${route.safetyLabel}`,
         { direction: 'top' }
       );
       marker.on('click', () => {
@@ -270,34 +467,20 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
       marker.addTo(layer);
     });
 
-    // 4. Selected Evacuation Corridor Polyline
-    if (selectedRoute) {
-      const corridorColor =
-        selectedRoute.safetyStatus === 'safe'
-          ? '#10B981'
-          : selectedRoute.safetyStatus === 'caution'
-          ? '#F59E0B'
-          : '#EF4444';
-
-      L.polyline(selectedRoute.waypoints, {
-        color: corridorColor,
-        weight: 4,
-        opacity: 0.9,
-        dashArray: selectedRoute.hasDetour ? '8 6' : undefined,
-      }).addTo(layer);
-
-      const bounds = L.latLngBounds(selectedRoute.waypoints);
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
-      }
-    } else {
-      map.setView([origin.lat, origin.lng], 12);
-    }
-  }, [origin, originLabel, hazardZones, rankedRoutes, selectedRoute]);
+    fitActiveRouteBounds();
+  }, [
+    origin,
+    originLabel,
+    hazardZones,
+    rankedRoutes,
+    selectedRoute,
+    activeRoadRoute,
+    fitActiveRouteBounds,
+  ]);
 
   const handleUseGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      toast.error('Perangkat atau browser ini tidak mendukung GPS.');
+      toast.error('Perangkat ini tidak mendukung GPS.');
       return;
     }
 
@@ -305,462 +488,438 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'public'
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setOriginLabel('Lokasi GPS Perangkat Anda');
+        setOriginLabel('Lokasi GPS Perangkat');
         setIsLocatingGps(false);
-        toast.success('Lokasi GPS berhasil dikunci.');
+        toast.success('Lokasi GPS dikunci.');
       },
       () => {
         setIsLocatingGps(false);
-        toast.info('Izin GPS tidak tersedia. Pilih kota atau klik langsung pada peta.');
+        toast.info('Izin GPS tidak tersedia. Pilih kota atau klik langsung di peta.');
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
-  const handleOpenExternalMaps = (route: EvaluatedShelterRoute) => {
-    if (!isOnline) {
-      toast.info(
-        `Anda sedang offline. Ikuti arah kompas ${Math.round(route.bearingDeg)}° (${route.cardinalDirection}) sejauh ${route.distanceKm.toFixed(1)} km.`
-      );
-      return;
-    }
-    const url = `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${route.shelter.latitude},${route.shelter.longitude}&travelmode=${travelMode === 'walk' ? 'walking' : 'driving'}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const cycleBasemap = () => {
+    const order: BasemapStyle[] = ['osm', 'satellite', 'topo', 'dark'];
+    const next = order[(order.indexOf(basemapId) + 1) % order.length];
+    setBasemapId(next);
+    toast.info(`Tampilan peta: ${BASEMAP_STYLES[next].name}`);
   };
 
-  // Surface styling tokens tailored to Public (dark) vs User Portal (light)
-  const cardCls = isUserPortal
-    ? 'bg-white border border-[#E5E7EB] shadow-xs text-[#111827]'
-    : 'bg-[#14171a] border border-white/10 shadow-xl text-neutral-100';
+  const activeEtaMinutes = useMemo(() => {
+    if (activeRoadRoute) return activeRoadRoute.durationMinutes;
+    if (!selectedRoute) return 0;
+    if (travelMode === 'drive') return selectedRoute.drivingMinutes;
+    if (travelMode === 'accessible') return selectedRoute.accessibleMinutes;
+    return selectedRoute.walkingMinutes;
+  }, [activeRoadRoute, selectedRoute, travelMode]);
 
-  const mutedTextCls = isUserPortal ? 'text-[#6B7280]' : 'text-neutral-400';
-  const subSurfaceCls = isUserPortal
-    ? 'bg-[#F9FAFB] border border-[#E5E7EB]'
-    : 'bg-[#0d0f11]/80 border border-white/10';
+  const activeDistanceKm = activeRoadRoute?.distanceKm ?? selectedRoute?.distanceKm ?? 0;
 
-  const safetyBadgeCls = (status: EvaluatedShelterRoute['safetyStatus']) => {
-    if (status === 'safe') {
-      return isUserPortal
-        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-        : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-    }
-    if (status === 'caution') {
-      return isUserPortal
-        ? 'bg-amber-50 text-amber-700 border-amber-200'
-        : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-    }
-    return isUserPortal
-      ? 'bg-rose-50 text-rose-700 border-rose-200'
-      : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
-  };
+  // Floating glass theme classes matching both light & dark modes cleanly
+  const glassPanelCls = isDark
+    ? 'bg-[#121614]/88 backdrop-blur-xl border border-white/15 text-neutral-100 shadow-2xl'
+    : 'bg-white/92 backdrop-blur-xl border border-neutral-200 text-neutral-900 shadow-2xl';
+
+  const subtleSurfaceCls = isDark
+    ? 'bg-white/[0.06] border border-white/10'
+    : 'bg-neutral-100/90 border border-neutral-200';
+
+  const mutedCls = isDark ? 'text-neutral-400' : 'text-neutral-500';
 
   return (
     <div
       className={
-        isUserPortal
-          ? 'space-y-6'
-          : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6'
+        variant === 'public'
+          ? 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8'
+          : 'w-full'
       }
     >
-      {/* Header Section */}
-      <div className={`${cardCls} rounded-2xl p-5 sm:p-6`}>
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider ${
-                  isUserPortal
-                    ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]'
-                    : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                }`}
-              >
-                <Route className="w-3.5 h-3.5" />
-                Navigasi Evakuasi Anti-Bahaya
-              </span>
+      {/* Full-Canvas Google Maps-Style Container */}
+      <div className="relative w-full h-[calc(100vh-7.5rem)] min-h-[600px] rounded-3xl overflow-hidden border border-neutral-200 dark:border-white/10 shadow-xl bg-[#0d0f11]">
+        {/* Interactive Leaflet Map */}
+        <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
-                  isOnline
-                    ? isUserPortal
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                    : isUserPortal
-                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                    : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                }`}
-              >
-                {isOnline ? (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Online • {shelters.length} Shelter &amp; {hazardZones.length} Zona Bahaya</span>
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="w-3.5 h-3.5" />
-                    <span>Mode Offline • {shelters.length} Shelter Tersimpan</span>
-                  </>
-                )}
-              </span>
-            </div>
-
-            <h1
-              className={`text-2xl sm:text-3xl font-black tracking-tight ${
-                isUserPortal ? 'text-[#111827]' : 'text-white'
-              }`}
-            >
-              Rute Aman Menuju Shelter
-            </h1>
-            <p className={`text-xs sm:text-sm max-w-2xl ${mutedTextCls}`}>
-              Sistem otomatis menghitung shelter terdekat yang masih tersedia dengan jalur yang menghindari radius zona bahaya aktif. Tetap berfungsi penuh saat offline.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleUseGps}
-              disabled={isLocatingGps}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
-            >
-              <LocateFixed className={`w-4 h-4 ${isLocatingGps ? 'animate-spin' : ''}`} />
-              <span>{isLocatingGps ? 'Mencari GPS...' : 'Gunakan GPS Saya'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void fetchRouteData()}
-              disabled={isLoading}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                isUserPortal
-                  ? 'bg-white hover:bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]'
-                  : 'bg-white/5 hover:bg-white/10 text-neutral-200 border-white/15'
-              }`}
-              title="Muat ulang data shelter & bahaya"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Segarkan</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Step 1 Controls: City Presets + Mode + Accessibility */}
-        <div className={`mt-5 pt-4 border-t ${isUserPortal ? 'border-[#E5E7EB]' : 'border-white/10'} flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3`}>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`text-xs font-semibold mr-1 ${mutedTextCls}`}>Pilih Wilayah Cepat:</span>
-            {CITY_ORIGIN_PRESETS.map((city) => {
-              const isActive =
-                Math.abs(origin.lat - city.lat) < 0.005 &&
-                Math.abs(origin.lng - city.lng) < 0.005;
-              return (
-                <button
-                  key={city.id}
-                  type="button"
-                  onClick={() => {
-                    setOrigin({ lat: city.lat, lng: city.lng });
-                    setOriginLabel(`${city.label} (${city.regionHint})`);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-rose-700 text-white border-rose-700'
-                      : isUserPortal
-                      ? 'bg-[#F9FAFB] hover:bg-[#F3F4F6] text-[#374151] border-[#E5E7EB]'
-                      : 'bg-white/5 hover:bg-white/10 text-neutral-300 border-white/10'
-                  }`}
-                >
-                  {city.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Travel Mode Switch */}
-            <div className={`inline-flex rounded-xl p-1 ${subSurfaceCls}`}>
-              <button
-                type="button"
-                onClick={() => setTravelMode('walk')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  travelMode === 'walk'
-                    ? 'bg-rose-700 text-white'
-                    : mutedTextCls
-                }`}
-              >
-                <Footprints className="w-3.5 h-3.5" />
-                <span>Jalan Kaki</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTravelMode('drive')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  travelMode === 'drive'
-                    ? 'bg-rose-700 text-white'
-                    : mutedTextCls
-                }`}
-              >
-                <Car className="w-3.5 h-3.5" />
-                <span>Kendaraan</span>
-              </button>
-            </div>
-
-            {/* Accessibility Filter */}
-            <button
-              type="button"
-              onClick={() => setRequireAccessible((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                requireAccessible
-                  ? isUserPortal
-                    ? 'bg-sky-50 text-sky-700 border-sky-300'
-                    : 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                  : isUserPortal
-                  ? 'bg-white text-[#374151] border-[#D1D5DB]'
-                  : 'bg-white/5 text-neutral-300 border-white/15'
-              }`}
-            >
-              <Accessibility className="w-3.5 h-3.5" />
-              <span>Prioritas Lansia / Kursi Roda</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Split Grid: Interactive Map + Ranked Route Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Interactive Map & Offline Compass Strip */}
-        <div className={`lg:col-span-7 ${cardCls} rounded-2xl overflow-hidden`}>
-          <div className={`px-4 py-3 border-b ${isUserPortal ? 'border-[#E5E7EB]' : 'border-white/10'} flex flex-wrap items-center justify-between gap-2`}>
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <MapPin className="w-4 h-4 text-blue-500 shrink-0" />
-              <span>Titik Asal: <strong className={isUserPortal ? 'text-[#111827]' : 'text-white'}>{originLabel}</strong></span>
-            </div>
-            <span className={`text-[11px] ${mutedTextCls}`}>
-              Klik di mana saja pada peta untuk memindahkan titik asal
-            </span>
-          </div>
-
-          <div className="relative h-[360px] sm:h-[440px] w-full bg-[#0d0f11]">
-            <div ref={mapContainerRef} className="w-full h-full z-0" />
-          </div>
-
-          {/* Map Legend + Offline Dead-Reckoning Compass Readout */}
-          <div className={`p-4 border-t ${isUserPortal ? 'border-[#E5E7EB]' : 'border-white/10'} space-y-3`}>
-            <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block" />
-                Titik Asal
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                Shelter Koridor Aman
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
-                Rute Memutar / Siaga
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500/60 border border-rose-500 inline-block" />
-                Radius Zona Bahaya
-              </span>
-            </div>
-
-            {selectedRoute && (
-              <div className={`${subSurfaceCls} rounded-xl p-3 flex flex-wrap items-center justify-between gap-3`}>
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-rose-700 text-white flex items-center justify-center shrink-0">
-                    <Compass
-                      className="w-4 h-4 transition-transform duration-300"
-                      style={{ transform: `rotate(${selectedRoute.bearingDeg}deg)` }}
-                    />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-500">
-                      Panduan Kompas Offline
-                    </div>
-                    <div className="text-xs sm:text-sm font-bold">
-                      Arah {selectedRoute.cardinalDirection} ({Math.round(selectedRoute.bearingDeg)}°) •{' '}
-                      {selectedRoute.distanceKm.toFixed(1)} km ke {selectedRoute.shelter.name}
-                    </div>
-                  </div>
-                </div>
-                <span className={`text-[11px] ${mutedTextCls}`}>
-                  {selectedRoute.hasDetour ? 'Menggunakan koridor memutar aman' : 'Koridor langsung bebas hambatan'}
-                </span>
-              </div>
+        {/* TOP-RIGHT FLOATING STATUS & QUICK TOOLS */}
+        <div className="absolute top-3.5 right-3.5 z-[450] flex flex-wrap items-center justify-end gap-2 pointer-events-none">
+          <div
+            className={`${glassPanelCls} pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5`}
+          >
+            {isOnline ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Online • {shelters.length} Shelter</span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="w-3.5 h-3.5 text-amber-500" />
+                <span>Mode Offline • Data Tersimpan</span>
+              </>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={handleUseGps}
+            disabled={isLocatingGps}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold shadow-lg transition-colors cursor-pointer disabled:opacity-60"
+            title="Gunakan lokasi GPS saat ini"
+          >
+            <LocateFixed className={`w-3.5 h-3.5 ${isLocatingGps ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{isLocatingGps ? 'Mencari...' : 'GPS Saya'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={fitActiveRouteBounds}
+            className={`${glassPanelCls} pointer-events-auto p-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer`}
+            title="Pusatkan rute di peta"
+            aria-label="Pusatkan rute di peta"
+          >
+            <Navigation2 className="w-4 h-4 text-rose-500" />
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleBasemap}
+            className={`${glassPanelCls} pointer-events-auto p-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer`}
+            title="Ganti gaya peta"
+            aria-label="Ganti gaya peta"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void fetchRouteData()}
+            disabled={isLoadingData}
+            className={`${glassPanelCls} pointer-events-auto p-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer`}
+            title="Segarkan data"
+            aria-label="Segarkan data"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoadingData ? 'animate-spin' : ''}`} />
+          </button>
         </div>
 
-        {/* Right: Top Shelter Recommendations */}
-        <div className="lg:col-span-5 space-y-4">
-          {isLoading && shelters.length === 0 ? (
-            <div className={`${cardCls} rounded-2xl p-8 text-center space-y-2`}>
-              <RefreshCw className="w-6 h-6 text-rose-500 animate-spin mx-auto" />
-              <p className="text-sm font-semibold">Menganalisis rute dan shelter terdekat...</p>
+        {/* BOTTOM-RIGHT FLOATING ZOOM & COMPASS */}
+        <div className="absolute bottom-4 right-3.5 z-[450] flex flex-col items-end gap-2 pointer-events-none">
+          {selectedRoute && (
+            <div
+              className={`${glassPanelCls} pointer-events-auto px-3 py-2 rounded-2xl flex items-center gap-2.5 text-xs`}
+            >
+              <div className="w-7 h-7 rounded-lg bg-rose-700 text-white flex items-center justify-center shrink-0">
+                <Compass
+                  className="w-3.5 h-3.5 transition-transform duration-300"
+                  style={{ transform: `rotate(${selectedRoute.bearingDeg}deg)` }}
+                />
+              </div>
+              <div className="leading-tight">
+                <div className="font-bold">
+                  {selectedRoute.cardinalDirection} ({Math.round(selectedRoute.bearingDeg)}°)
+                </div>
+                <div className={`text-[10px] ${mutedCls}`}>
+                  {activeRoadRoute?.source === 'osrm-live'
+                    ? 'Rute Jalan Live'
+                    : activeRoadRoute?.source === 'offline-cache'
+                    ? 'Rute Jalan Tersimpan'
+                    : 'Panduan Koridor Offline'}
+                </div>
+              </div>
             </div>
-          ) : rankedRoutes.length === 0 ? (
-            <div className={`${cardCls} rounded-2xl p-6 text-center space-y-2`}>
-              <AlertTriangle className="w-7 h-7 text-amber-500 mx-auto" />
-              <p className="text-sm font-bold">Belum ada data shelter tersimpan</p>
-              <p className={`text-xs ${mutedTextCls}`}>
-                Buka halaman ini sekali saat koneksi aktif agar daftar shelter tersimpan di perangkat untuk mode offline.
-              </p>
-            </div>
-          ) : (
-            <>
-              {visibleRoutes.map((route, idx) => {
-                const isSelected = selectedRoute?.shelter.id === route.shelter.id;
-                const etaMinutes =
-                  travelMode === 'walk' ? route.walkingMinutes : route.drivingMinutes;
+          )}
 
-                return (
-                  <div
-                    key={route.shelter.id}
-                    className={`${cardCls} rounded-2xl p-4 sm:p-5 transition-all ${
-                      isSelected
-                        ? 'ring-2 ring-rose-600'
-                        : 'hover:border-rose-500/40'
+          <div className={`${glassPanelCls} pointer-events-auto rounded-xl overflow-hidden flex flex-col`}>
+            <button
+              type="button"
+              onClick={() => mapInstanceRef.current?.zoomIn()}
+              className="p-2 hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Perbesar peta"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <div className="h-px bg-neutral-200 dark:bg-white/10" />
+            <button
+              type="button"
+              onClick={() => mapInstanceRef.current?.zoomOut()}
+              className="p-2 hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Perkecil peta"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* TOP-LEFT FLOATING GOOGLE-MAPS-STYLE SIDEBAR PANEL */}
+        <div className="absolute top-3.5 left-3.5 bottom-3.5 z-[450] flex items-start gap-2 pointer-events-none">
+          {panelOpen && (
+            <div
+              className={`${glassPanelCls} pointer-events-auto w-[calc(100vw-3rem)] sm:w-[365px] max-h-full rounded-2xl flex flex-col overflow-hidden`}
+            >
+              {/* Mode Selector (Pejalan Kaki / Kendaraan / Disabilitas) */}
+              <div className="p-3 border-b border-neutral-200/70 dark:border-white/10 space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black tracking-tight">Rute Aman Evakuasi</span>
+                  <button
+                    type="button"
+                    onClick={() => setPanelOpen(false)}
+                    className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                    title="Perkecil panel"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className={`grid grid-cols-3 gap-1 p-1 rounded-xl ${subtleSurfaceCls}`}>
+                  {[
+                    { id: 'walk', label: 'Jalan Kaki', icon: Footprints },
+                    { id: 'drive', label: 'Kendaraan', icon: Car },
+                    { id: 'accessible', label: 'Disabilitas', icon: Accessibility },
+                  ].map((m) => {
+                    const Icon = m.icon;
+                    const active = travelMode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setTravelMode(m.id as RouteTravelMode)}
+                        className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                          active ? 'bg-rose-700 text-white shadow-xs' : mutedCls
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{m.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Origin Selector */}
+                <div className={`${subtleSurfaceCls} rounded-xl px-3 py-2 flex items-center justify-between gap-2`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                    <span className="text-xs font-semibold truncate">{originLabel}</span>
+                  </div>
+                  <select
+                    aria-label="Pilih kota asal"
+                    value=""
+                    onChange={(e) => {
+                      const city = CITY_ORIGIN_PRESETS.find((c) => c.id === e.target.value);
+                      if (city) {
+                        setOrigin({ lat: city.lat, lng: city.lng });
+                        setOriginLabel(`${city.label} (${city.regionHint})`);
+                      }
+                    }}
+                    className="bg-transparent text-[11px] font-bold text-rose-500 focus:outline-none cursor-pointer shrink-0"
+                  >
+                    <option value="" disabled>
+                      Ubah Kota
+                    </option>
+                    {CITY_ORIGIN_PRESETS.map((city) => (
+                      <option key={city.id} value={city.id} className="text-black">
+                        {city.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Panel Sub-Tabs: Shelter Recommendations vs Turn-by-Turn Steps */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPanelTab('shelters')}
+                    className={`py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      panelTab === 'shelters'
+                        ? 'bg-rose-700/15 border-rose-500 text-rose-500'
+                        : `${subtleSurfaceCls} ${mutedCls}`
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md bg-rose-700 text-white text-[10px] font-bold uppercase">
-                            #{idx + 1} {idx === 0 ? 'Rekomendasi Utama' : 'Alternatif'}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${safetyBadgeCls(
-                              route.safetyStatus
-                            )}`}
-                          >
-                            {route.safetyLabel}
-                          </span>
-                        </div>
-                        <h3 className="text-base font-extrabold leading-snug">
-                          {route.shelter.name}
-                        </h3>
-                        <p className={`text-xs ${mutedTextCls}`}>{route.shelter.address}</p>
-                      </div>
+                    Rekomendasi Shelter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPanelTab('steps')}
+                    className={`py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      panelTab === 'steps'
+                        ? 'bg-rose-700/15 border-rose-500 text-rose-500'
+                        : `${subtleSurfaceCls} ${mutedCls}`
+                    }`}
+                  >
+                    Langkah Rute ({activeRoadRoute?.steps.length || 0})
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Panel Body */}
+              <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+                {panelTab === 'shelters' ? (
+                  rankedRoutes.length === 0 ? (
+                    <div className="p-4 text-center text-xs space-y-1">
+                      <AlertTriangle className="w-5 h-5 text-amber-500 mx-auto" />
+                      <p className="font-bold">Belum ada data shelter</p>
+                      <p className={mutedCls}>
+                        Klik Segarkan saat online agar daftar shelter tersimpan untuk mode offline.
+                      </p>
                     </div>
+                  ) : (
+                    rankedRoutes.slice(0, 4).map((route, idx) => {
+                      const isSelected = selectedRoute?.shelter.id === route.shelter.id;
+                      const eta = isSelected
+                        ? activeEtaMinutes
+                        : travelMode === 'drive'
+                        ? route.drivingMinutes
+                        : travelMode === 'accessible'
+                        ? route.accessibleMinutes
+                        : route.walkingMinutes;
+                      const dist = isSelected ? activeDistanceKm : route.distanceKm;
 
-                    {/* 3 Key Scannable Metrics */}
-                    <div className="grid grid-cols-3 gap-2 my-3.5">
-                      <div className={`${subSurfaceCls} rounded-xl p-2.5 text-center`}>
-                        <div className={`text-[10px] font-semibold ${mutedTextCls}`}>Jarak</div>
-                        <div className="text-sm font-black">
-                          {route.distanceKm.toFixed(1)} km
-                        </div>
-                      </div>
-                      <div className={`${subSurfaceCls} rounded-xl p-2.5 text-center`}>
-                        <div className={`text-[10px] font-semibold flex items-center justify-center gap-1 ${mutedTextCls}`}>
-                          <Clock className="w-3 h-3" /> Estimasi
-                        </div>
-                        <div className="text-sm font-black">{etaMinutes} mnt</div>
-                      </div>
-                      <div className={`${subSurfaceCls} rounded-xl p-2.5 text-center`}>
-                        <div className={`text-[10px] font-semibold ${mutedTextCls}`}>Arah</div>
-                        <div className="text-xs font-extrabold truncate">
-                          {route.cardinalDirection}
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className={`text-xs leading-relaxed mb-3 ${mutedTextCls}`}>
-                      {route.safetyStatus === 'safe' ? (
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 inline mr-1 -mt-0.5" />
-                      ) : (
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-500 inline mr-1 -mt-0.5" />
-                      )}
-                      {route.safetyNote}
-                    </p>
-
-                    {/* Capacity & Facilities */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-3.5">
-                      {route.remainingCapacity !== null && (
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-semibold ${
-                            isUserPortal
-                              ? 'bg-[#F3F4F6] text-[#374151]'
-                              : 'bg-white/10 text-neutral-200'
+                      return (
+                        <div
+                          key={route.shelter.id}
+                          onClick={() => setSelectedShelterId(route.shelter.id)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                            isSelected
+                              ? 'border-rose-500 bg-rose-500/10'
+                              : `${subtleSurfaceCls} hover:border-rose-500/40`
                           }`}
                         >
-                          Sisa {route.remainingCapacity} / {route.shelter.capacity} tempat
-                        </span>
-                      )}
-                      {route.shelter.wheelchair_accessible && (
-                        <span className="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-400 font-semibold">
-                          Kursi Roda
-                        </span>
-                      )}
-                      {route.shelter.elderly_friendly && (
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-semibold">
-                          Ramah Lansia
-                        </span>
-                      )}
-                    </div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <span className="px-1.5 py-0.5 rounded bg-rose-700 text-white text-[9px] font-bold uppercase">
+                                  #{idx + 1}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold ${
+                                    route.safetyStatus === 'safe'
+                                      ? 'text-emerald-500'
+                                      : route.safetyStatus === 'caution'
+                                      ? 'text-amber-500'
+                                      : 'text-rose-500'
+                                  }`}
+                                >
+                                  {route.safetyLabel}
+                                </span>
+                              </div>
+                              <div className="text-xs font-extrabold leading-snug truncate">
+                                {route.shelter.name}
+                              </div>
+                              <div className={`text-[10px] truncate ${mutedCls}`}>
+                                {route.shelter.address}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-sm font-black text-rose-500">
+                                {eta} mnt
+                              </div>
+                              <div className={`text-[10px] font-semibold ${mutedCls}`}>
+                                {dist.toFixed(1)} km
+                              </div>
+                            </div>
+                          </div>
 
-                    {/* Actions */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedShelterId(route.shelter.id)}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-rose-700 text-white'
-                            : isUserPortal
-                            ? 'bg-[#111827] hover:bg-[#1F2937] text-white'
-                            : 'bg-white/10 hover:bg-white/15 text-white'
-                        }`}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div className="flex items-center gap-1.5 text-[10px]">
+                              {route.remainingCapacity !== null && (
+                                <span className={`px-1.5 py-0.5 rounded ${subtleSurfaceCls}`}>
+                                  Sisa {route.remainingCapacity}
+                                </span>
+                              )}
+                              {route.shelter.wheelchair_accessible && (
+                                <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500 font-semibold">
+                                  Kursi Roda
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              {route.shelter.contact_phone && (
+                                <a
+                                  href={`tel:${route.shelter.contact_phone}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold"
+                                >
+                                  <Phone className="w-3 h-3" />
+                                  <span>Posko</span>
+                                </a>
+                              )}
+                              {isSelected && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPanelTab('steps');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Lihat Langkah
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )
+                ) : (
+                  <div className="space-y-2">
+                    {selectedRoute && (
+                      <div className={`${subtleSurfaceCls} rounded-xl p-3 space-y-1`}>
+                        <div className="text-[10px] font-bold uppercase text-rose-500">
+                          Tujuan: {selectedRoute.shelter.name}
+                        </div>
+                        <div className="flex items-center justify-between text-xs font-extrabold">
+                          <span>
+                            {activeEtaMinutes} menit ({activeDistanceKm.toFixed(1)} km)
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-emerald-500 text-[11px]">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            {activeRoadRoute?.avoidsHazard ? 'Menghindari Bahaya' : 'Jalur Aman'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {isRoutingRoad && (
+                      <div className={`text-[11px] flex items-center gap-1.5 px-1 ${mutedCls}`}>
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        <span>Menghitung detail belokan jalan...</span>
+                      </div>
+                    )}
+
+                    {(activeRoadRoute?.steps || []).map((step, i) => (
+                      <div
+                        key={`${step.instruction}-${i}`}
+                        className={`${subtleSurfaceCls} rounded-xl p-2.5 flex items-start gap-2.5`}
                       >
-                        <Navigation className="w-3.5 h-3.5" />
-                        <span>{isSelected ? 'Sedang Ditampilkan' : 'Lihat Rute di Peta'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenExternalMaps(route)}
-                        className={`inline-flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                          isUserPortal
-                            ? 'bg-white hover:bg-[#F9FAFB] text-[#374151] border-[#D1D5DB]'
-                            : 'bg-white/5 hover:bg-white/10 text-neutral-200 border-white/15'
-                        }`}
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Navigasi</span>
-                      </button>
-
-                      {route.shelter.contact_phone && (
-                        <a
-                          href={`tel:${route.shelter.contact_phone}`}
-                          className={`inline-flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                            isUserPortal
-                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
-                              : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
-                          }`}
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                          <span>Posko</span>
-                        </a>
-                      )}
-                    </div>
+                        <div className="mt-0.5">
+                          <StepManeuverIcon type={step.maneuverType} modifier={step.modifier} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold leading-snug">
+                            {step.instruction}
+                          </div>
+                          <div className={`text-[10px] mt-0.5 ${mutedCls}`}>
+                            {formatStepDistance(step.distanceMeters)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                );
-              })}
+                )}
+              </div>
+            </div>
+          )}
 
-              {rankedRoutes.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllShelters((prev) => !prev)}
-                  className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                    isUserPortal
-                      ? 'bg-white hover:bg-[#F9FAFB] text-[#374151] border-[#D1D5DB]'
-                      : 'bg-white/5 hover:bg-white/10 text-neutral-200 border-white/15'
-                  }`}
-                >
-                  {showAllShelters
-                    ? 'Tampilkan 3 Rekomendasi Teratas'
-                    : `Lihat Lebih Banyak Shelter (${Math.min(rankedRoutes.length, 8)})`}
-                </button>
-              )}
-            </>
+          {!panelOpen && (
+            <button
+              type="button"
+              onClick={() => setPanelOpen(true)}
+              className={`${glassPanelCls} pointer-events-auto px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer`}
+            >
+              <ChevronRight className="w-4 h-4 text-rose-500" />
+              <span>Panel Rute</span>
+            </button>
           )}
         </div>
       </div>
