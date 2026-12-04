@@ -12,6 +12,7 @@ const CORE_SHELL_ASSETS = [
   '/favicon.svg',
   '/icons.svg',
   '/theme-init.js',
+  '/images/donation-banner.jpg',
 ];
 
 const OFFLINE_TILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">

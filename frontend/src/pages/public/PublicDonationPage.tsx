@@ -171,83 +171,25 @@ export const PublicDonationPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6 text-neutral-100">
-      {/* Clean Visual Hero */}
-      <div className="bg-[#14171a] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
-          <div className="lg:col-span-7 space-y-3">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-              Satu Kebaikan,{' '}
-              <span className="text-rose-400">Harapan Baru bagi Mereka</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-md">
-              Sekecil apa pun uluran tangan Anda sangat berarti bagi para penyintas di pengungsian.
-            </p>
-          </div>
+      {/* Clean Visual Hero with Custom Humanitarian Artwork */}
+      <div className="bg-[#111513] border border-white/10 rounded-3xl px-6 py-10 sm:px-10 sm:py-14 shadow-xl relative overflow-hidden">
+        <img
+          src="/images/donation-banner.jpg"
+          alt="Ilustrasi Solidaritas & Donasi Kemanusiaan SENTRAVAX"
+          loading="eager"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-45 select-none"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0f11]/65 via-[#0d0f11]/45 to-[#0d0f11]/80" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.52)_0%,_transparent_75%)]" />
 
-          {/* Elegant Humanitarian Relief Graphic (Zero Text, 100% Offline Vector) */}
-          <div className="lg:col-span-5 flex justify-center lg:justify-end">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 360 180"
-              className="w-full max-w-[340px] h-auto overflow-visible"
-              fill="none"
-            >
-              <defs>
-                <radialGradient id="donGlowRose" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.34" />
-                  <stop offset="60%" stopColor="#BE123C" stopOpacity="0.1" />
-                  <stop offset="100%" stopColor="#14171a" stopOpacity="0" />
-                </radialGradient>
-                <radialGradient id="donGlowAmber" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#14171a" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="donWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#F43F5E" stopOpacity="0" />
-                  <stop offset="35%" stopColor="#FB7185" stopOpacity="0.7" />
-                  <stop offset="70%" stopColor="#F59E0B" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-
-              <circle cx="180" cy="90" r="88" fill="url(#donGlowRose)" />
-              <circle cx="255" cy="65" r="65" fill="url(#donGlowAmber)" />
-
-              {/* Flowing Solidarity Waves */}
-              <path
-                d="M12 122 C 75 72, 145 148, 215 88 C 265 44, 305 78, 348 48"
-                stroke="url(#donWave)"
-                strokeWidth="2"
-              />
-              <path
-                d="M24 142 C 92 98, 165 162, 232 108 C 278 70, 315 98, 348 74"
-                stroke="url(#donWave)"
-                strokeOpacity="0.45"
-                strokeWidth="1.25"
-                strokeDasharray="4 6"
-              />
-
-              {/* Concentric Care Rings */}
-              <circle cx="180" cy="90" r="56" stroke="#FB7185" strokeOpacity="0.24" strokeWidth="1.2" />
-              <circle cx="180" cy="90" r="76" stroke="#FFFFFF" strokeOpacity="0.1" strokeWidth="1" strokeDasharray="3 6" />
-
-              {/* Central Heart-Shield Emblem */}
-              <circle cx="180" cy="90" r="34" fill="#1b1518" stroke="#F43F5E" strokeOpacity="0.55" strokeWidth="1.5" />
-              <path
-                d="M180 107 C180 107 161 95.5 161 82.5 C161 76.5 165.8 72 171.5 72 C175.2 72 178.4 73.9 180 76.6 C181.6 73.9 184.8 72 188.5 72 C194.2 72 199 76.5 199 82.5 C199 95.5 180 107 180 107 Z"
-                fill="#E11D48"
-                fillOpacity="0.9"
-                stroke="#FDA4AF"
-                strokeWidth="1.4"
-              />
-
-              {/* Floating Solidarity Nodes */}
-              <circle cx="102" cy="84" r="4" fill="#FB7185" />
-              <circle cx="256" cy="64" r="4" fill="#F59E0B" />
-              <circle cx="236" cy="134" r="3.5" fill="#10B981" />
-              <circle cx="122" cy="132" r="3" fill="#E5E7EB" fillOpacity="0.65" />
-            </svg>
-          </div>
+        <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto space-y-3">
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight drop-shadow-sm">
+            Satu Kebaikan,{' '}
+            <span className="text-rose-400">Harapan Baru bagi Mereka</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-lg mx-auto">
+            Sekecil apa pun uluran tangan Anda sangat berarti bagi para penyintas di pengungsian.
+          </p>
         </div>
       </div>
 
