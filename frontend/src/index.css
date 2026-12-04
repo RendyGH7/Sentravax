@@ -504,3 +504,17 @@ html.dark #root h3:not(:where([data-dark-media], [data-dark-media] *)) {
   animation-play-state: paused;
 }
 
+@keyframes svxDonorStreamDown {
+  0% {
+    transform: translateY(-50%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+.svx-donor-stream-down {
+  animation: svxDonorStreamDown 36s linear infinite;
+  will-change: transform;
+}
+

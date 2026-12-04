@@ -15,7 +15,7 @@ export interface DonorEntry {
   createdAtLabel: string;
 }
 
-export const DONOR_STORAGE_KEY = 'svx_public_donors_v1';
+export const DONOR_STORAGE_KEY = 'svx_public_donors_v2';
 
 export const PRESET_DONATION_AMOUNTS = [10_000, 25_000, 50_000, 100_000, 250_000, 500_000];
 
@@ -119,6 +119,42 @@ export const INITIAL_DONORS: DonorEntry[] = [
     message: 'Semoga tim medis dan relawan selalu diberi kesehatan.',
     createdAtLabel: '3 jam lalu',
   },
+  {
+    id: 'seed-9',
+    rawName: 'Putri Maharani',
+    anonymous: false,
+    campaignTitle: 'Dana Darurat Nasional Multi-Bencana',
+    paymentLabel: 'OVO',
+    message: 'Semoga lekas pulih dan tetap kuat menghadapi ujian ini.',
+    createdAtLabel: '3 jam lalu',
+  },
+  {
+    id: 'seed-10',
+    rawName: 'Hendra Wijaya',
+    anonymous: false,
+    campaignTitle: 'Logistik Pangan & Air Bersih',
+    paymentLabel: 'BNI Virtual Account',
+    message: 'Bantuan kecil untuk kebutuhan air minum dan makanan hangat.',
+    createdAtLabel: '4 jam lalu',
+  },
+  {
+    id: 'seed-11',
+    rawName: 'Ratna Sari',
+    anonymous: false,
+    campaignTitle: 'Paket Keluarga, Lansia & Balita',
+    paymentLabel: 'BSI Virtual Account',
+    message: 'Semoga keluarga terdampak selalu dalam lindungan Tuhan.',
+    createdAtLabel: '5 jam lalu',
+  },
+  {
+    id: 'seed-12',
+    rawName: 'Fajar Ramadhan',
+    anonymous: false,
+    campaignTitle: 'Posko Medis & Tenda Pengungsian',
+    paymentLabel: 'QRIS Nasional',
+    message: 'Terus semangat untuk seluruh relawan di garda terdepan.',
+    createdAtLabel: '6 jam lalu',
+  },
 ];
 
 /**
@@ -185,6 +221,8 @@ const DONOR_AVATAR_POOL = [
   'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=96&q=80',
   'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=96&q=80',
   'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=96&q=80',
+  'https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?auto=format&fit=crop&w=96&q=80',
 ];
 
 export const getDonorAvatarUrl = (donorId: string, fallbackIndex = 0): string => {

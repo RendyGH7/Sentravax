@@ -5,7 +5,6 @@ import {
   Wallet,
   Building2,
   CreditCard,
-  EyeOff,
   CheckCircle2,
   Copy,
   X,
@@ -24,6 +23,7 @@ import {
   formatRupiah,
   loadStoredDonors,
   saveStoredDonors,
+  getDonorAvatarUrl,
   type DonorEntry,
 } from '../../lib/donation-store';
 
@@ -193,8 +193,8 @@ export const PublicDonationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Main Split Grid (Aligned Equal Height) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Clean Donation Form */}
         <form
           onSubmit={handleOpenCheckout}
@@ -369,38 +369,40 @@ export const PublicDonationPage: React.FC = () => {
           </button>
         </form>
 
-        {/* Right: Clean Masked Donor Wall */}
-        <div className="lg:col-span-5 bg-[#14171a] border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-rose-400" />
-                <h2 className="text-base font-extrabold text-white">Jejak Kebaikan Donatur</h2>
-              </div>
-              <p className="text-[11px] text-neutral-400 mt-0.5">
-                Nama disamarkan &amp; nominal disensor demi privasi
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-bold text-neutral-200 shrink-0">
-              {donors.length} Donatur
-            </span>
+        {/* Right: Endless Top-to-Bottom Smooth Donor Stream with Profile Photos */}
+        <div className="lg:col-span-5 bg-[#14171a] border border-white/10 rounded-3xl p-5 sm:p-7 flex flex-col gap-4 shadow-xl min-h-[480px] lg:min-h-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <Users className="w-4 h-4 text-rose-400" />
+            <h2 className="text-base font-extrabold text-white">Jejak Kebaikan Donatur</h2>
           </div>
 
-          <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
-            {donors.map((donor) => {
-              const maskedName = maskDonorName(donor.rawName, donor.anonymous);
-              const avatarChar = maskedName.charAt(0).toUpperCase();
+          <div
+            className="relative flex-1 min-h-[420px] overflow-hidden"
+            style={{
+              WebkitMaskImage:
+                'linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%)',
+              maskImage:
+                'linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%)',
+            }}
+          >
+            <div className="lg:absolute lg:inset-x-0 lg:top-0">
+              <div className="svx-donor-stream-down flex flex-col gap-3 pb-3">
+              {[...donors, ...donors].map((donor, idx) => {
+                const maskedName = maskDonorName(donor.rawName, donor.anonymous);
+                const avatarIndex = idx % donors.length;
 
-              return (
-                <div
-                  key={donor.id}
-                  className="p-3.5 rounded-2xl bg-[#0d0f11]/85 border border-white/10 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-rose-500/20 border border-rose-500/35 text-rose-300 font-black text-xs flex items-center justify-center shrink-0">
-                        {avatarChar}
-                      </div>
+                return (
+                  <div
+                    key={`${donor.id}-${idx}`}
+                    className="p-3.5 rounded-2xl bg-[#0d0f11]/85 border border-white/10 space-y-2"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={getDonorAvatarUrl(donor.id, avatarIndex)}
+                        alt={maskedName}
+                        loading="lazy"
+                        className="w-9 h-9 rounded-full object-cover ring-1 ring-rose-400/50 shrink-0"
+                      />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-white truncate">
                           {maskedName}
@@ -411,20 +413,16 @@ export const PublicDonationPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-mono font-bold text-neutral-300 shrink-0">
-                      <EyeOff className="w-3 h-3 text-rose-400" />
-                      <span>Rp ••••••</span>
-                    </span>
+                    {donor.message && (
+                      <p className="text-xs text-neutral-300 italic leading-relaxed border-l-2 border-rose-500/40 pl-2.5">
+                        "{donor.message}"
+                      </p>
+                    )}
                   </div>
-
-                  {donor.message && (
-                    <p className="text-xs text-neutral-300 italic leading-relaxed border-l-2 border-rose-500/40 pl-2.5">
-                      "{donor.message}"
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })}
+              </div>
+            </div>
           </div>
         </div>
       </div>
