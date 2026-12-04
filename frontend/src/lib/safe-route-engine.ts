@@ -264,6 +264,8 @@ export const evaluateAndRankShelters = (
       const cardinalDirection = getCardinalDirectionId(bearingDeg);
 
       const intersectingHazards = hazards.filter((h) => {
+        const destInsideThisHazard = haversineDistanceKm(dest, h) <= h.radiusKm;
+        if (destInsideThisHazard) return false;
         const { distKm } = segmentToPointDistanceKm(origin, dest, h);
         return distKm <= h.radiusKm;
       });
@@ -280,7 +282,7 @@ export const evaluateAndRankShelters = (
       const { waypoints, hasDetour } = buildDetourWaypoints(
         origin,
         dest,
-        intersectingHazards[0]
+        shelterInsideHazard ? undefined : intersectingHazards[0]
       );
 
       const effectiveDistanceKm = hasDetour ? rawDistanceKm * 1.22 : rawDistanceKm;

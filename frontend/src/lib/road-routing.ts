@@ -26,8 +26,8 @@ export interface ComputedRoadRoute {
   source: 'osrm-live' | 'offline-cache' | 'offline-corridor';
 }
 
-const ROAD_CACHE_KEY = 'svx_road_route_cache_v1';
-const MAX_CACHED_ROUTES = 35;
+const ROAD_CACHE_KEY = 'svx_road_route_cache_v2';
+const MAX_CACHED_ROUTES = 45;
 
 const roundCoord = (val: number): string => val.toFixed(3);
 
@@ -48,10 +48,7 @@ const readRoadCache = (): Record<string, ComputedRoadRoute & { cachedAt: number 
   }
 };
 
-const writeRoadCache = (
-  key: string,
-  route: ComputedRoadRoute
-): void => {
+const writeRoadCache = (key: string, route: ComputedRoadRoute): void => {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
     const store = readRoadCache();
@@ -88,13 +85,19 @@ const translateModifierId = (modifier?: string): string => {
 const formatOsrmInstruction = (
   type: string,
   modifier: string | undefined,
-  streetName: string
+  streetName: string,
+  mode: RouteTravelMode
 ): string => {
   const via = streetName ? ` ke ${streetName}` : '';
   const dir = translateModifierId(modifier);
 
   switch (type) {
     case 'depart':
+      if (mode === 'accessible') {
+        return streetName
+          ? `Mulai jalur ramah kursi roda menuju ${streetName}`
+          : 'Mulai perjalanan jalur landai';
+      }
       return streetName ? `Mulai perjalanan menuju ${streetName}` : 'Mulai perjalanan evakuasi';
     case 'arrive':
       return 'Tiba di lokasi shelter tujuan';
@@ -112,7 +115,7 @@ const formatOsrmInstruction = (
     case 'rotary':
       return `Masuk bundaran lalu ambil arah ${dir}${via}`;
     default:
-      return streetName ? `Ikuti jalan ${streetName}` : 'Ikuti koridor aman';
+      return streetName ? `Ikuti jalan ${streetName}` : 'Ikuti jalur aman';
   }
 };
 
@@ -137,17 +140,31 @@ interface OsrmRoute {
   }>;
 }
 
-const queryOsrm = async (
-  waypoints: LatLngPoint[],
+const getRoutingEndpointsForMode = (
+  mode: RouteTravelMode,
+  coordString: string
+): string[] => {
+  const query = `overview=full&geometries=geojson&steps=true`;
+  if (mode === 'drive') {
+    return [
+      `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordString}?${query}`,
+      `https://router.project-osrm.org/route/v1/driving/${coordString}?${query}`,
+    ];
+  }
+  // Both walk and accessible use dedicated OSM pedestrian/footway routing first, then OSRM driving road fallback
+  return [
+    `https://routing.openstreetmap.de/routed-foot/route/v1/driving/${coordString}?${query}`,
+    `https://router.project-osrm.org/route/v1/driving/${coordString}?${query}`,
+  ];
+};
+
+const fetchSingleEndpoint = async (
+  url: string,
   mode: RouteTravelMode,
   signal?: AbortSignal
 ): Promise<ComputedRoadRoute | null> => {
-  const profile = mode === 'drive' ? 'driving' : 'foot';
-  const coordString = waypoints.map((p) => `${p.lng},${p.lat}`).join(';');
-  const url = `https://router.project-osrm.org/route/v1/${profile}/${coordString}?overview=full&geometries=geojson&steps=true`;
-
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5500);
+  const timeout = setTimeout(() => controller.abort(), 5000);
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 
@@ -164,14 +181,12 @@ const queryOsrm = async (
     const coordinates: [number, number][] = rawCoords.map(([lng, lat]) => [lat, lng]);
     const distanceKm = best.distance / 1000;
 
-    // Realistic speed adjustments per mode
     let durationMinutes: number;
     if (mode === 'drive') {
       durationMinutes = Math.max(1, Math.round(best.duration / 60));
     } else if (mode === 'walk') {
       durationMinutes = Math.max(1, Math.round((distanceKm / 4.5) * 60));
     } else {
-      // Accessible / wheelchair-friendly gentle pace (3.2 km/h)
       durationMinutes = Math.max(1, Math.round((distanceKm / 3.2) * 60));
     }
 
@@ -182,7 +197,7 @@ const queryOsrm = async (
         const modifier = s.maneuver?.modifier;
         const streetName = (s.name || '').trim();
         steps.push({
-          instruction: formatOsrmInstruction(type, modifier, streetName),
+          instruction: formatOsrmInstruction(type, modifier, streetName, mode),
           streetName,
           distanceMeters: Math.round(s.distance || 0),
           durationSeconds: Math.round(s.duration || 0),
@@ -209,17 +224,36 @@ const queryOsrm = async (
   }
 };
 
-const findIntersectingHazard = (
+const queryOsrm = async (
+  waypoints: LatLngPoint[],
+  mode: RouteTravelMode,
+  signal?: AbortSignal
+): Promise<ComputedRoadRoute | null> => {
+  const coordString = waypoints.map((p) => `${p.lng},${p.lat}`).join(';');
+  const endpoints = getRoutingEndpointsForMode(mode, coordString);
+
+  for (const url of endpoints) {
+    if (signal?.aborted) return null;
+    const result = await fetchSingleEndpoint(url, mode, signal);
+    if (result) return result;
+  }
+  return null;
+};
+
+const findBlockingCorridorHazard = (
   coordinates: [number, number][],
+  dest: LatLngPoint,
   hazards: ActiveHazardZone[]
 ): ActiveHazardZone | null => {
   if (hazards.length === 0) return null;
-  // Sample every Nth point for speed
-  const step = Math.max(1, Math.floor(coordinates.length / 40));
-  for (let i = 0; i < coordinates.length; i += step) {
+  const sampleStep = Math.max(1, Math.floor(coordinates.length / 40));
+
+  for (let i = 0; i < coordinates.length; i += sampleStep) {
     const [lat, lng] = coordinates[i];
     for (const h of hazards) {
-      if (haversineDistanceKm({ lat, lng }, h) <= h.radiusKm) {
+      // Only detour around hazards that the destination itself is NOT inside
+      const destInsideThisHazard = haversineDistanceKm(dest, h) <= h.radiusKm;
+      if (!destInsideThisHazard && haversineDistanceKm({ lat, lng }, h) <= h.radiusKm) {
         return h;
       }
     }
@@ -248,7 +282,7 @@ const computeSafeDetourWaypoint = (
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len;
   const ny = dx / len;
-  const offset = hazard.radiusKm * 1.35 + 0.8;
+  const offset = hazard.radiusKm * 1.25 + 0.5;
 
   const c1 = { x: hx + nx * offset, y: hy + ny * offset };
   const c2 = { x: hx - nx * offset, y: hy - ny * offset };
@@ -265,6 +299,24 @@ const computeSafeDetourWaypoint = (
   };
 };
 
+/**
+ * Generates a smooth quadratic curve between waypoints for offline corridor fallback (never a jagged V-spike).
+ */
+const smoothCorridorCurve = (waypoints: [number, number][]): [number, number][] => {
+  if (waypoints.length !== 3) return waypoints;
+  const [p0, p1, p2] = waypoints;
+  const curved: [number, number][] = [];
+  const segments = 16;
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const inv = 1 - t;
+    const lat = inv * inv * p0[0] + 2 * inv * t * p1[0] + t * t * p2[0];
+    const lng = inv * inv * p0[1] + 2 * inv * t * p1[1] + t * t * p2[1];
+    curved.push([lat, lng]);
+  }
+  return curved;
+};
+
 export const buildOfflineCorridorRoute = (
   origin: LatLngPoint,
   dest: LatLngPoint,
@@ -272,52 +324,51 @@ export const buildOfflineCorridorRoute = (
   mode: RouteTravelMode,
   hasDetour: boolean
 ): ComputedRoadRoute => {
+  const smoothed = smoothCorridorCurve(fallbackWaypoints);
+
   let totalKm = 0;
-  for (let i = 1; i < fallbackWaypoints.length; i++) {
+  for (let i = 1; i < smoothed.length; i++) {
     totalKm += haversineDistanceKm(
-      { lat: fallbackWaypoints[i - 1][0], lng: fallbackWaypoints[i - 1][1] },
-      { lat: fallbackWaypoints[i][0], lng: fallbackWaypoints[i][1] }
+      { lat: smoothed[i - 1][0], lng: smoothed[i - 1][1] },
+      { lat: smoothed[i][0], lng: smoothed[i][1] }
     );
   }
 
   const speedKmh = mode === 'drive' ? 28 : mode === 'walk' ? 4.5 : 3.2;
   const durationMinutes = Math.max(1, Math.round((totalKm / speedKmh) * 60));
 
-  const steps: RouteStepInstruction[] = [];
-  for (let i = 1; i < fallbackWaypoints.length; i++) {
-    const p1 = { lat: fallbackWaypoints[i - 1][0], lng: fallbackWaypoints[i - 1][1] };
-    const p2 = { lat: fallbackWaypoints[i][0], lng: fallbackWaypoints[i][1] };
-    const segKm = haversineDistanceKm(p1, p2);
-    const bearing = calculateBearingDeg(p1, p2);
-    const dir = getCardinalDirectionId(bearing);
-    const isLast = i === fallbackWaypoints.length - 1;
-    steps.push({
-      instruction:
-        hasDetour && !isLast
-          ? `Ambil koridor memutar aman ke arah ${dir} (${Math.round(bearing)}°)`
-          : isLast
-          ? `Lanjutkan ke arah ${dir} (${Math.round(bearing)}°) menuju shelter`
-          : `Bergerak ke arah ${dir} (${Math.round(bearing)}°)`,
-      streetName: hasDetour && !isLast ? 'Koridor Penghindar Bahaya' : 'Jalur Evakuasi Langsung',
-      distanceMeters: Math.round(segKm * 1000),
-      durationSeconds: Math.round((segKm / speedKmh) * 3600),
-      maneuverType: isLast ? 'arrive' : 'depart',
-    });
-  }
+  const bearing = calculateBearingDeg(origin, dest);
+  const dir = getCardinalDirectionId(bearing);
 
-  if (steps.length === 0) {
-    const bearing = calculateBearingDeg(origin, dest);
-    steps.push({
-      instruction: `Bergerak ke arah ${getCardinalDirectionId(bearing)} (${Math.round(bearing)}°)`,
-      streetName: 'Koridor Evakuasi',
-      distanceMeters: Math.round(totalKm * 1000),
-      durationSeconds: durationMinutes * 60,
-      maneuverType: 'depart',
-    });
-  }
+  const steps: RouteStepInstruction[] = hasDetour
+    ? [
+        {
+          instruction: `Mulai bergerak mengikuti koridor memutar aman (${dir} • ${Math.round(bearing)}°)`,
+          streetName: 'Koridor Penghindar Bahaya (Offline)',
+          distanceMeters: Math.round((totalKm * 1000) / 2),
+          durationSeconds: Math.round((durationMinutes * 60) / 2),
+          maneuverType: 'depart',
+        },
+        {
+          instruction: `Lanjutkan ke shelter tujuan menuju arah ${dir}`,
+          streetName: 'Menuju Titik Shelter',
+          distanceMeters: Math.round((totalKm * 1000) / 2),
+          durationSeconds: Math.round((durationMinutes * 60) / 2),
+          maneuverType: 'arrive',
+        },
+      ]
+    : [
+        {
+          instruction: `Bergerak ke arah ${dir} (${Math.round(bearing)}°) menuju shelter`,
+          streetName: 'Koridor Evakuasi Offline',
+          distanceMeters: Math.round(totalKm * 1000),
+          durationSeconds: durationMinutes * 60,
+          maneuverType: 'arrive',
+        },
+      ];
 
   return {
-    coordinates: fallbackWaypoints,
+    coordinates: smoothed,
     distanceKm: totalKm,
     durationMinutes,
     steps,
@@ -341,7 +392,7 @@ export const fetchSafeRoadRoute = async (
   if (typeof navigator !== 'undefined' && navigator.onLine) {
     const direct = await queryOsrm([origin, dest], mode, signal);
     if (direct) {
-      const blocking = findIntersectingHazard(direct.coordinates, hazards);
+      const blocking = findBlockingCorridorHazard(direct.coordinates, dest, hazards);
       if (blocking) {
         const safeWaypoint = computeSafeDetourWaypoint(origin, dest, blocking);
         const detoured = await queryOsrm([origin, safeWaypoint, dest], mode, signal);

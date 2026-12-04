@@ -288,6 +288,39 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }
     };
   }, [origin, selectedRoute, hazardZones, travelMode]);
 
+  // Background pre-cache road routes for top 2 shelters across all 3 modes when online
+  useEffect(() => {
+    if (!isOnline || rankedRoutes.length === 0) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const modes: RouteTravelMode[] = ['walk', 'drive', 'accessible'];
+      const topShelters = rankedRoutes.slice(0, 2);
+      for (const route of topShelters) {
+        const dest: LatLngPoint = {
+          lat: Number(route.shelter.latitude),
+          lng: Number(route.shelter.longitude),
+        };
+        for (const m of modes) {
+          if (m === travelMode && route.shelter.id === selectedRoute?.shelter.id) continue;
+          void fetchSafeRoadRoute(
+            origin,
+            dest,
+            route.waypoints,
+            hazardZones,
+            m,
+            route.hasDetour,
+            controller.signal
+          );
+        }
+      }
+    }, 900);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOnline, origin, rankedRoutes, hazardZones, travelMode, selectedRoute?.shelter.id]);
+
   // Initialize Leaflet Map once (zoomControl disabled — we render sleek floating controls)
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
@@ -312,6 +345,7 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }
     const dynamicLayer = L.layerGroup().addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
+      setSelectedShelterId(null);
       setOrigin({ lat: e.latlng.lat, lng: e.latlng.lng });
       setOriginLabel(
         `Titik Peta (${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)})`
@@ -487,6 +521,7 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }
     setIsLocatingGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setSelectedShelterId(null);
         setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setOriginLabel('Lokasi GPS Perangkat');
         setIsLocatingGps(false);
@@ -706,6 +741,7 @@ export const SafeRoutePage: React.FC<SafeRoutePageProps> = ({ variant = 'user' }
                     onChange={(e) => {
                       const city = CITY_ORIGIN_PRESETS.find((c) => c.id === e.target.value);
                       if (city) {
+                        setSelectedShelterId(null);
                         setOrigin({ lat: city.lat, lng: city.lng });
                         setOriginLabel(`${city.label} (${city.regionHint})`);
                       }
