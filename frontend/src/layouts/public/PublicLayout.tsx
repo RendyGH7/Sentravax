@@ -94,11 +94,11 @@ export const PublicLayout: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
 
   const isHomeActive = location.pathname === PATHS.PUBLIC.HOME;
-  const isPantauanActive =
+  const isPetaInfoActive =
     location.pathname.startsWith(PATHS.PUBLIC.DISASTERS) ||
-    location.pathname.startsWith(PATHS.PUBLIC.WARNINGS);
+    location.pathname.startsWith(PATHS.PUBLIC.WARNINGS) ||
+    location.pathname.startsWith(PATHS.PUBLIC.SHELTERS);
   const isSiagaActive = location.pathname.startsWith(PATHS.PUBLIC.PREPAREDNESS);
-  const isShelterActive = location.pathname.startsWith(PATHS.PUBLIC.SHELTERS);
   const isDonateActive = location.pathname.startsWith(PATHS.PUBLIC.DONATE);
   const isAuthRoute = [
     PATHS.PUBLIC.LOGIN,
@@ -109,9 +109,8 @@ export const PublicLayout: React.FC = () => {
 
   const navLinks = [
     { label: 'Beranda', to: PATHS.PUBLIC.HOME, active: isHomeActive },
-    { label: 'Pantauan Bencana', to: PATHS.PUBLIC.DISASTERS, active: isPantauanActive },
+    { label: 'Peta & Info', to: PATHS.PUBLIC.DISASTERS, active: isPetaInfoActive },
     { label: 'Siaga 72 Jam', to: PATHS.PUBLIC.PREPAREDNESS, active: isSiagaActive },
-    { label: 'Direktori Shelter', to: PATHS.PUBLIC.SHELTERS, active: isShelterActive },
     { label: 'Donasi', to: PATHS.PUBLIC.DONATE, active: isDonateActive },
   ];
 

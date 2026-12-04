@@ -14,36 +14,36 @@ import {
   RotateCcw,
   MapPin,
   Calendar,
-  Radio,
   ChevronRight,
   ChevronLeft,
   Map as MapIcon,
   Shield,
-  ShieldAlert,
+  ShieldCheck,
   Compass,
-  CheckCircle2,
   AlertCircle,
   RefreshCw,
   Layers,
-  Filter,
+  Home,
+  Users,
+  Accessibility,
+  Phone,
+  Eye,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { publicService } from '../../services/public-service';
 import { PATHS } from '../../app/router/paths';
 import type {
   HazardEventItem,
   HazardTypeItem,
-  RegionItem,
   EventsQueryParams,
   HazardSeverity,
-  EventStatus,
-  PublicOverviewData,
 } from '../../types/disaster';
+import type { ShelterItem, ShelterDetail, FacilityType } from '../../types/shelter';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import { DisasterMap } from '../../components/map/DisasterMap';
 
-// Safe date formatter for Indonesian locale (WIB)
 function formatEventDate(dateStr?: string): string {
   if (!dateStr) return 'Waktu tidak tersedia';
   try {
@@ -62,7 +62,6 @@ function formatEventDate(dateStr?: string): string {
   }
 }
 
-// Direct JSX icon renderer per hazard slug
 function renderHazardIcon(slug?: string, className: string = 'w-4 h-4') {
   switch (slug) {
     case 'earthquake':
@@ -80,7 +79,6 @@ function renderHazardIcon(slug?: string, className: string = 'w-4 h-4') {
   }
 }
 
-// Color and badge configuration for severity levels (Bold yet matte dark tokens)
 function getSeverityBadge(severity?: string) {
   const s = severity?.toLowerCase();
   switch (s) {
@@ -105,340 +103,312 @@ function getSeverityBadge(severity?: string) {
         badgeClass: 'bg-yellow-950/80 text-yellow-200 border-yellow-800/60',
         dotClass: 'bg-yellow-500',
       };
-    case 'low':
-    case 'minor':
     default:
       return {
         label: 'Rendah',
-        badgeClass: 'bg-rose-950/80 text-rose-200 border-rose-800/60',
-        dotClass: 'bg-rose-500',
+        badgeClass: 'bg-emerald-950/70 text-emerald-200 border-emerald-800/60',
+        dotClass: 'bg-emerald-500',
       };
   }
 }
 
-// Status badge styling
-function getStatusBadge(status?: string) {
-  switch (status?.toLowerCase()) {
-    case 'active':
-      return { label: 'Aktif', badgeClass: 'bg-rose-950/80 text-rose-200 border-rose-800/60' };
-    case 'contained':
-      return { label: 'Terkendali', badgeClass: 'bg-sky-950/80 text-sky-200 border-sky-800/60' };
-    case 'resolved':
-      return { label: 'Selesai', badgeClass: 'bg-neutral-900 text-neutral-400 border-neutral-800' };
+function getFacilityTypeLabel(type: string): string {
+  switch (type) {
+    case 'assembly_point':
+      return 'Titik Kumpul Lapangan';
+    case 'community_hall':
+      return 'Balai Warga / Aula';
+    case 'stadium':
+      return 'Stadion Olahraga';
+    case 'school':
+      return 'Gedung Sekolah / Kampus';
+    case 'health_facility':
+      return 'Fasilitas Kesehatan';
+    case 'government_office':
+      return 'Kantor Pemerintah';
+    case 'tent_camp':
+      return 'Tenda Pengungsian BPBD';
     default:
-      return { label: status || 'Aktif', badgeClass: 'bg-neutral-900 text-neutral-300 border-neutral-700' };
+      return 'Shelter Penampungan';
+  }
+}
+
+function getShelterStatusBadge(status: string) {
+  switch (status) {
+    case 'open':
+      return (
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-800/60">
+          BEROPERASI
+        </span>
+      );
+    case 'standby':
+      return (
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-800/60">
+          SIAP SIAGA
+        </span>
+      );
+    case 'full':
+      return (
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-800/60">
+          PENUH
+        </span>
+      );
+    default:
+      return (
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-900 text-neutral-400 border border-neutral-700">
+          TUTUP
+        </span>
+      );
   }
 }
 
 export const PublicDisastersPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'shelters' ? 'shelters' : 'disasters';
+  const [activeTab, setActiveTab] = useState<'disasters' | 'shelters'>(initialTab);
 
-  // Filter States initialized from URL params if present
+  // Sync tab with ?tab=shelters query param
+  useEffect(() => {
+    const paramTab = searchParams.get('tab') === 'shelters' ? 'shelters' : 'disasters';
+    setActiveTab(paramTab);
+  }, [searchParams]);
+
+  const handleSwitchTab = (tab: 'disasters' | 'shelters') => {
+    setActiveTab(tab);
+    if (tab === 'shelters') {
+      setSearchParams({ tab: 'shelters' }, { replace: true });
+    } else {
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  // Shared Map Visibility & Selection
+  const [isMapVisible, setIsMapVisible] = useState<boolean>(true);
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
+  const mapSectionRef = useRef<HTMLDivElement | null>(null);
+
+  // --- Disasters State ---
   const [searchQuery, setSearchQuery] = useState<string>(searchParams.get('q') || '');
-  const [debouncedSearch, setDebouncedSearch] = useState<string>(searchQuery);
-  const [selectedHazardType, setSelectedHazardType] = useState<string>(searchParams.get('hazard_type_id') || 'all');
-  const [selectedSeverity, setSelectedSeverity] = useState<string>(searchParams.get('severity') || 'all');
-  const [selectedStatus, setSelectedStatus] = useState<string>(searchParams.get('status') || 'all');
-  const [selectedRegion, setSelectedRegion] = useState<string>(searchParams.get('region_id') || 'all');
-  const [sortBy, setSortBy] = useState<'occurred_at' | 'severity' | 'title'>('occurred_at');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
-  const [currentPage, setCurrentPage] = useState<number>(Number(searchParams.get('page')) || 1);
-
-  // Data & Options States
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(searchParams.get('q') || '');
+  const [selectedHazardType, setSelectedHazardType] = useState<string>(
+    searchParams.get('hazard_type_id') || 'all'
+  );
+  const [selectedSeverity, setSelectedSeverity] = useState<string>(
+    searchParams.get('severity') || 'all'
+  );
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [events, setEvents] = useState<HazardEventItem[]>([]);
   const [totalEvents, setTotalEvents] = useState<number>(0);
   const [lastPage, setLastPage] = useState<number>(1);
+  const [isLoadingEvents, setIsLoadingEvents] = useState<boolean>(true);
+  const [eventsError, setEventsError] = useState<string | null>(null);
   const [hazardTypes, setHazardTypes] = useState<HazardTypeItem[]>([]);
-  const [regions, setRegions] = useState<RegionItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isOptionsLoading, setIsOptionsLoading] = useState<boolean>(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadTrigger, setReloadTrigger] = useState<number>(0);
 
-  // UI Interactive States
-  const [isMapVisible, setIsMapVisible] = useState<boolean>(true);
-  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
-  const [overview, setOverview] = useState<PublicOverviewData | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState<boolean>(true);
-  const [activeSheltersCount, setActiveSheltersCount] = useState<number>(0);
+  // --- Shelters State ---
+  const [shelters, setShelters] = useState<ShelterItem[]>([]);
   const [sheltersLoading, setSheltersLoading] = useState<boolean>(true);
-  const [sheltersError, setSheltersError] = useState<boolean>(false);
+  const [shelterSearch, setShelterSearch] = useState<string>('');
+  const [facilityFilter, setFacilityFilter] = useState<string>('all');
+  const [accessibleOnly, setAccessibleOnly] = useState<boolean>(false);
+  const [selectedShelterDetail, setSelectedShelterDetail] = useState<ShelterDetail | null>(null);
 
-  const fetchSheltersSummary = useCallback(() => {
-    setSheltersLoading(true);
-    setSheltersError(false);
-    publicService
-      .getShelters({ per_page: 12 })
-      .then((res) => {
-        setActiveSheltersCount((res.data || []).length);
-      })
-      .catch(() => {
-        setSheltersError(true);
-      })
-      .finally(() => {
-        setSheltersLoading(false);
-      });
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-    queueMicrotask(() => {
-      if (!isMounted) return;
-      publicService
-        .getOverview()
-        .then((data) => {
-          if (isMounted) setOverview(data);
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (isMounted) setOverviewLoading(false);
-        });
-      fetchSheltersSummary();
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [fetchSheltersSummary]);
-
-  // Element refs for scrolling to selected card
-  const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const mapSectionRef = useRef<HTMLDivElement | null>(null);
-
-  // Debounce search query input (400ms)
+  // Debounce disaster search
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(searchQuery);
       setCurrentPage(1);
-    }, 400);
-
+    }, 350);
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Load Filter Options (Hazard Types & Regions) once on mount
+  // Load hazard types once
   useEffect(() => {
-    let isMounted = true;
-
-    Promise.all([publicService.getHazardTypes(), publicService.getRegions()])
-      .then(([typesData, regionsData]) => {
-        if (isMounted) {
-          setHazardTypes(typesData || []);
-          setRegions(regionsData || []);
-        }
+    let mounted = true;
+    publicService
+      .getHazardTypes()
+      .then((typesData) => {
+        if (mounted) setHazardTypes(typesData || []);
       })
-      .catch((err) => {
-        console.error('Failed to load filter options:', err);
-      })
-      .finally(() => {
-        if (isMounted) setIsOptionsLoading(false);
-      });
-
+      .catch(() => {});
     return () => {
-      isMounted = false;
+      mounted = false;
     };
   }, []);
 
-  // Fetch Events from public API when filters/pagination change
+  // Load shelters
+  const loadShelters = useCallback(async () => {
+    setSheltersLoading(true);
+    try {
+      const res = await publicService.getShelters({
+        facility_type: facilityFilter === 'all' ? undefined : (facilityFilter as FacilityType),
+        wheelchair_accessible: accessibleOnly ? true : undefined,
+        per_page: 50,
+      });
+      setShelters(res.data || []);
+    } catch {
+      // Offline cache handles fallback silently when available
+    } finally {
+      setSheltersLoading(false);
+    }
+  }, [facilityFilter, accessibleOnly]);
+
   useEffect(() => {
-    let isMounted = true;
+    void loadShelters();
+  }, [loadShelters]);
+
+  // Load disaster events
+  useEffect(() => {
+    let mounted = true;
     const controller = new AbortController();
 
     const loadEvents = async () => {
-      setIsLoading(true);
-
+      setIsLoadingEvents(true);
       const params: EventsQueryParams = {
         page: currentPage,
         per_page: 9,
-        sort_by: sortBy,
-        sort_order: sortOrder,
+        sort_by: 'occurred_at',
+        sort_order: 'desc',
       };
-
-      if (debouncedSearch.trim()) {
-        params.q = debouncedSearch.trim();
-      }
-      if (selectedHazardType !== 'all') {
-        params.hazard_type_id = Number(selectedHazardType);
-      }
-      if (selectedSeverity !== 'all') {
-        params.severity = selectedSeverity as HazardSeverity;
-      }
-      if (selectedStatus !== 'all') {
-        params.status = selectedStatus as EventStatus;
-      }
-      if (selectedRegion !== 'all') {
-        params.region_id = Number(selectedRegion);
-      }
+      if (debouncedSearch.trim()) params.q = debouncedSearch.trim();
+      if (selectedHazardType !== 'all') params.hazard_type_id = Number(selectedHazardType);
+      if (selectedSeverity !== 'all') params.severity = selectedSeverity as HazardSeverity;
 
       try {
-        const response = await publicService.getEvents(params, controller.signal);
-        if (isMounted) {
-          setEvents(response.data || []);
-          setTotalEvents(response.total || 0);
-          setLastPage(response.last_page || 1);
-          setErrorMessage(null);
+        const res = await publicService.getEvents(params, controller.signal);
+        if (mounted) {
+          setEvents(res.data || []);
+          setTotalEvents(res.total || 0);
+          setLastPage(res.last_page || 1);
+          setEventsError(null);
         }
       } catch (err: unknown) {
         if (err instanceof Error && (err.name === 'CanceledError' || err.name === 'AbortError')) {
           return;
         }
-        if (isMounted) {
-          setErrorMessage('Gagal memuat katalog kejadian bencana. Silakan periksa koneksi Anda dan coba lagi.');
+        if (mounted) {
+          setEventsError('Gagal memuat data kejadian bencana.');
         }
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (mounted) setIsLoadingEvents(false);
       }
     };
 
-    loadEvents();
-
+    void loadEvents();
     return () => {
-      isMounted = false;
+      mounted = false;
       controller.abort();
     };
-  }, [debouncedSearch, selectedHazardType, selectedSeverity, selectedStatus, selectedRegion, sortBy, sortOrder, currentPage, reloadTrigger]);
+  }, [debouncedSearch, selectedHazardType, selectedSeverity, currentPage, reloadTrigger]);
 
-  const handleRetry = useCallback(() => {
-    setIsLoading(true);
-    setReloadTrigger((v) => v + 1);
-  }, []);
+  const activeSheltersCount = useMemo(
+    () =>
+      shelters.filter(
+        (s) => s.operational_status === 'open' || s.operational_status === 'standby'
+      ).length,
+    [shelters]
+  );
 
-  // Reset all filters to default state
-  const handleResetFilters = () => {
+  const filteredShelters = useMemo(() => {
+    if (!shelterSearch.trim()) return shelters;
+    const term = shelterSearch.toLowerCase();
+    return shelters.filter(
+      (s) =>
+        s.name.toLowerCase().includes(term) ||
+        s.address?.toLowerCase().includes(term) ||
+        s.evacuation_route_info?.route_code?.toLowerCase().includes(term) ||
+        s.evacuation_route_info?.corridor_name?.toLowerCase().includes(term)
+    );
+  }, [shelters, shelterSearch]);
+
+  const hasDisasterFilters =
+    debouncedSearch.trim() !== '' ||
+    selectedHazardType !== 'all' ||
+    selectedSeverity !== 'all';
+
+  const handleResetDisasterFilters = () => {
     setSearchQuery('');
     setDebouncedSearch('');
     setSelectedHazardType('all');
     setSelectedSeverity('all');
-    setSelectedStatus('all');
-    setSelectedRegion('all');
-    setSortBy('occurred_at');
-    setSortOrder('desc');
     setCurrentPage(1);
     setSelectedEventId(null);
   };
 
-  const hasActiveFilters = useMemo(() => {
-    return (
-      debouncedSearch.trim() !== '' ||
-      selectedHazardType !== 'all' ||
-      selectedSeverity !== 'all' ||
-      selectedStatus !== 'all' ||
-      selectedRegion !== 'all' ||
-      sortBy !== 'occurred_at' ||
-      sortOrder !== 'desc'
-    );
-  }, [debouncedSearch, selectedHazardType, selectedSeverity, selectedStatus, selectedRegion, sortBy, sortOrder]);
-
-  // Center event on map
-  const handleFocusOnMap = (eventId: number) => {
-    setSelectedEventId(eventId);
-    if (!isMapVisible) {
-      setIsMapVisible(true);
-    }
+  const handleFocusOnMap = (eventId?: number) => {
+    if (eventId) setSelectedEventId(eventId);
+    if (!isMapVisible) setIsMapVisible(true);
     setTimeout(() => {
       mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
+    }, 80);
   };
 
-  // When marker is selected from map (keep user's scroll position at the map)
-  const handleMapSelectEvent = (eventId: number) => {
-    setSelectedEventId(eventId);
+  const handleOpenShelterDetail = async (id: number) => {
+    try {
+      const detail = await publicService.getShelterDetail(id);
+      setSelectedShelterDetail(detail);
+    } catch {
+      toast.error('Gagal memuat rincian shelter.');
+    }
   };
 
   return (
     <div className="min-h-screen bg-transparent pb-16 text-neutral-100">
-      {/* 1. HERO & TELEMETRY BANNER */}
-      <section className="bg-[#0d0f0e] border-b border-neutral-800 pt-8 pb-10 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="space-y-3 max-w-3xl">
-              <ScrollWordTitle
-                as="h1"
-                className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white"
-              >
-                Katalog Kejadian Bencana Indonesia
-              </ScrollWordTitle>
-              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed font-normal">
-                Akses publik terbuka untuk pemantauan data bencana geospasial real-time dan historis. Dihimpun langsung dari telemetri sensor BMKG, PVMBG, BNPB, dan posko pantau terintegrasi.
-              </p>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="shrink-0 flex items-center gap-3">
-              <Link
-                to={PATHS.PUBLIC.PREPAREDNESS}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs sm:text-sm font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors shadow-xs"
-              >
-                <Compass className="w-4 h-4 text-rose-400" />
-                <span>Cek Risiko di SIAGA PERSONAL</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setIsMapVisible(!isMapVisible)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs sm:text-sm font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-              >
-                <MapIcon className="w-4 h-4 text-rose-400" />
-                <span>{isMapVisible ? 'Tutup Tampilan Peta' : 'Buka Tampilan Peta'}</span>
-              </button>
-            </div>
+      {/* 1. CLEAN COMPACT HEADER */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <ScrollWordTitle
+              as="h1"
+              className="text-2xl sm:text-3xl font-black tracking-tight text-white"
+            >
+              Peta &amp; Informasi Bencana Nasional
+            </ScrollWordTitle>
+            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+              Pantau titik kejadian bencana dan lokasi shelter evakuasi resmi di seluruh Indonesia dalam satu peta terpadu.
+            </p>
           </div>
 
-          {/* Quick Metrics Bar */}
-          <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-            {[
-              { icon: <Activity className="w-5 h-5" />, color: 'text-rose-400', label: 'Total Kejadian Aktif', value: `${totalEvents} Kejadian` },
-              { icon: <Radio className="w-5 h-5" />, color: 'text-sky-400', label: 'Kategori Dipantau', value: hazardTypes.length > 0 ? `${hazardTypes.length} Kategori` : '5 Kategori' },
-              { icon: <ShieldAlert className="w-5 h-5" />, color: 'text-amber-400', label: 'Wilayah Terintegrasi', value: regions.length > 0 ? `${regions.length} Wilayah` : '5 Wilayah' },
-              { icon: <CheckCircle2 className="w-5 h-5 text-rose-400" />, color: 'text-rose-400', label: 'Status Sinkronisasi', value: 'LIVE FEED ON', mono: true },
-            ].map((item, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: i * 0.08 }}
-                whileHover={{ y: -3, transition: { duration: 0.18 } }}
-                className="bg-[#121614] p-3.5 sm:p-4 rounded-2xl border border-neutral-800 shadow-xs flex items-center gap-3"
-              >
-                <div className={`w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-700 ${item.color} flex items-center justify-center font-bold shrink-0`}>
-                  {item.icon}
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-neutral-400">{item.label}</p>
-                  <p className={`${item.mono ? 'text-xs sm:text-sm font-mono font-bold text-rose-400' : 'text-lg font-black text-white'}`}>{item.value}</p>
-                </div>
-              </motion.div>
-            ))}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <span className="px-3 py-2 rounded-xl bg-[#121614] border border-neutral-800 text-xs font-semibold text-neutral-300">
+              <strong className="text-rose-400">{totalEvents}</strong> Bencana •{' '}
+              <strong className="text-emerald-400">{activeSheltersCount}</strong> Shelter Siap
+            </span>
+            <Link
+              to={PATHS.PUBLIC.PREPAREDNESS}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-neutral-100 transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5 text-rose-400" />
+              <span>Cek Risiko</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsMapVisible((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-neutral-100 transition-colors cursor-pointer"
+            >
+              <MapIcon className="w-3.5 h-3.5 text-rose-400" />
+              <span>{isMapVisible ? 'Tutup Peta' : 'Buka Peta'}</span>
+            </button>
           </div>
         </div>
       </section>
 
-      {/* 2. MAIN CONTENT AREA */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
-        {/* INTERACTIVE GEOSPATIAL MAP (Collapsible / Synced) */}
+      {/* 2. MAIN CONTENT */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* UNIFIED INTERACTIVE MAP (Disasters + Shelters Together) */}
         {isMapVisible && (
-          <div ref={mapSectionRef} className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-neutral-800">
-              <div className="flex items-center gap-2">
-                <div className="w-1 h-3 rounded-[1px] bg-rose-500" aria-hidden="true" />
-                <h3 className="text-sm font-bold text-white">Peta Geospasial Bencana Real-Time</h3>
-                <span className="text-xs text-neutral-400 hidden sm:inline">| Klik penanda untuk detail &amp; fokus</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMapVisible(false)}
-                className="text-xs font-semibold text-neutral-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Sembunyikan Peta</span>
-              </button>
-            </div>
-            <div className="rounded-xl overflow-hidden border border-neutral-800 h-[380px] sm:h-[450px]">
+          <div
+            ref={mapSectionRef}
+            className="bg-[#121614] border border-neutral-800 rounded-2xl p-3 sm:p-4 shadow-xs"
+          >
+            <div className="rounded-xl overflow-hidden border border-neutral-800 h-[380px] sm:h-[460px]">
               <DisasterMap
                 theme="dark"
                 height="100%"
                 selectedEventId={selectedEventId}
-                onSelectEvent={handleMapSelectEvent}
+                onSelectEvent={(id) => setSelectedEventId(id)}
                 showFilters={true}
                 showLegend={true}
                 showControls={true}
@@ -449,509 +419,539 @@ export const PublicDisastersPage: React.FC = () => {
           </div>
         )}
 
-        {/* Telemetry Summary Ticker */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3.5 rounded-2xl bg-[#161113] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              Bencana Aktif:
-            </span>
-            <span className="font-bold text-rose-400 text-sm tracking-tight">
-              {overviewLoading ? '...' : (overview?.active_hazard_events ?? totalEvents)} Titik
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#171410] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              Peringatan CAP:
-            </span>
-            <span className="font-bold text-amber-400 text-sm tracking-tight">
-              {overviewLoading ? '...' : (overview?.active_alerts ?? 0)} Peringatan
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#111714] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              Shelter Terbuka:
-            </span>
-            <span className="font-bold text-rose-400 text-sm tracking-tight flex items-center gap-1.5">
-              {sheltersLoading ? (
-                '...'
-              ) : sheltersError ? (
-                <>
-                  <span>Tidak tersedia</span>
-                  <button
-                    type="button"
-                    onClick={fetchSheltersSummary}
-                    className="text-[10px] underline text-rose-300 hover:text-rose-200 cursor-pointer"
-                  >
-                    Coba lagi
-                  </button>
-                </>
-              ) : (
-                `${activeSheltersCount} Lokasi`
-              )}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#101618] border border-neutral-800 flex items-center justify-between">
-            <span className="text-neutral-300 font-bold flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              Status Jaringan:
-            </span>
-            <span className="font-bold text-cyan-400 text-sm">
-              Aktif 24 Jam
-            </span>
-          </div>
-        </div>
-
-        {/* 3. SEARCH & MULTI-HAZARD FILTER TOOLBAR */}
-        <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
-          {/* Top Row: Search Input & Category Pills */}
-          <div className="space-y-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari bencana berdasarkan judul, wilayah, atau kata kunci (cth: gempa, maluku, ciliwung)..."
-                className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-700 focus:outline-none focus:ring-1 focus:ring-rose-500 focus:border-rose-500 bg-neutral-900 transition-colors text-white placeholder:text-neutral-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white p-1"
-                  aria-label="Bersihkan pencarian"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Category Pills (Dynamic from backend) */}
-            <div className="flex flex-wrap items-center gap-2 pb-1 pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedHazardType('all');
-                  setCurrentPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 border ${
-                  selectedHazardType === 'all'
-                    ? 'bg-rose-700 text-white border-rose-600 shadow-xs'
-                    : 'bg-neutral-900 text-neutral-300 border-neutral-700 hover:bg-neutral-800 hover:text-white'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Semua Kategori</span>
-              </button>
-
-              {hazardTypes.map((ht) => {
-                const isSelected = selectedHazardType === String(ht.id);
-                return (
-                  <button
-                    key={ht.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedHazardType(isSelected ? 'all' : String(ht.id));
-                      setCurrentPage(1);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 border ${
-                      isSelected
-                        ? 'bg-rose-700 text-white border-rose-600 shadow-xs'
-                        : 'bg-neutral-900 text-neutral-300 border-neutral-700 hover:bg-neutral-800 hover:text-white'
-                    }`}
-                  >
-                    {renderHazardIcon(ht.slug, 'w-3.5 h-3.5')}
-                    <span>{ht.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Secondary Row: Specific Dropdowns (Severity, Status, Region, Sorting) */}
-          <div className="pt-3 border-t border-neutral-800 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3 text-xs">
-            {/* Severity Filter */}
-            <div>
-              <label htmlFor="select-severity" className="block text-[11px] font-semibold text-neutral-400 mb-1">
-                Tingkat Keparahan
-              </label>
-              <CustomSelect
-                id="select-severity"
-                value={selectedSeverity}
-                onChange={(val) => {
-                  setSelectedSeverity(val);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: 'all', label: 'Semua Keparahan' },
-                  { value: 'low', label: 'Rendah (Low / Minor)' },
-                  { value: 'medium', label: 'Sedang (Moderate)' },
-                  { value: 'high', label: 'Tinggi (High / Severe)' },
-                  { value: 'extreme', label: 'Ekstrem (Critical)' },
-                ]}
-              />
-            </div>
-
-            {/* Status Filter */}
-            <div>
-              <label htmlFor="select-status" className="block text-[11px] font-semibold text-neutral-400 mb-1">
-                Status Operasional
-              </label>
-              <CustomSelect
-                id="select-status"
-                value={selectedStatus}
-                onChange={(val) => {
-                  setSelectedStatus(val);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: 'all', label: 'Semua Status' },
-                  { value: 'active', label: 'Aktif (Tanggap Darurat)' },
-                  { value: 'contained', label: 'Terkendali' },
-                  { value: 'resolved', label: 'Selesai' },
-                ]}
-              />
-            </div>
-
-            {/* Region Filter */}
-            <div>
-              <label htmlFor="select-region" className="block text-[11px] font-semibold text-neutral-400 mb-1">
-                Wilayah Pantau
-              </label>
-              <CustomSelect
-                id="select-region"
-                value={selectedRegion}
-                onChange={(val) => {
-                  setSelectedRegion(val);
-                  setCurrentPage(1);
-                }}
-                disabled={isOptionsLoading}
-                options={[
-                  { value: 'all', label: 'Semua Wilayah' },
-                  ...regions.map((reg) => ({ value: String(reg.id), label: reg.name })),
-                ]}
-              />
-            </div>
-
-            {/* Sort Options */}
-            <div>
-              <label htmlFor="select-sort" className="block text-[11px] font-semibold text-neutral-400 mb-1">
-                Urutkan Berdasarkan
-              </label>
-              <CustomSelect
-                id="select-sort"
-                value={`${sortBy}:${sortOrder}`}
-                onChange={(val) => {
-                  const [by, order] = val.split(':') as [
-                    'occurred_at' | 'severity' | 'title',
-                    'desc' | 'asc'
-                  ];
-                  setSortBy(by);
-                  setSortOrder(order);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: 'occurred_at:desc', label: 'Waktu Terbaru' },
-                  { value: 'occurred_at:asc', label: 'Waktu Terlama (Historis)' },
-                  { value: 'severity:desc', label: 'Keparahan Tertinggi' },
-                  { value: 'title:asc', label: 'Nama Kejadian (A-Z)' },
-                ]}
-              />
-            </div>
-
-            {/* Reset Filters Action */}
-            <div className="col-span-2 sm:col-span-4 lg:col-span-1 flex items-end">
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                disabled={!hasActiveFilters}
-                className={`w-full py-1.5 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 border transition-all ${
-                  hasActiveFilters
-                    ? 'border-rose-900/60 bg-rose-950/70 text-rose-200 hover:bg-rose-900 cursor-pointer'
-                    : 'border-neutral-800 bg-neutral-900 text-neutral-600 cursor-not-allowed'
-                }`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Filter</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 4. ERROR BANNER WITH RETRY */}
-        {errorMessage && (
-          <div className="bg-rose-950/70 border border-rose-800/60 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-rose-100">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-900/60 text-rose-300 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-white">Kendala Sinkronisasi Data</h4>
-                <p className="text-xs text-rose-200">{errorMessage}</p>
-              </div>
-            </div>
+        {/* CLEAN 2-TAB SWITCHER */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="inline-flex p-1 rounded-2xl bg-[#121614] border border-neutral-800 self-start">
             <button
               type="button"
-              onClick={handleRetry}
-              className="px-3.5 py-1.5 rounded-xl border border-rose-700 bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold transition-colors shrink-0 flex items-center gap-1.5"
+              onClick={() => handleSwitchTab('disasters')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                activeTab === 'disasters'
+                  ? 'bg-rose-700 text-white shadow-xs'
+                  : 'text-neutral-400 hover:text-white'
+              }`}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Coba Sinkronisasi Ulang</span>
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Kejadian Bencana ({totalEvents})</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchTab('shelters')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                activeTab === 'shelters'
+                  ? 'bg-rose-700 text-white shadow-xs'
+                  : 'text-neutral-400 hover:text-white'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Direktori Shelter ({shelters.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {/* TAB 1: MINIMALIST DISASTERS CATALOG */}
+        {activeTab === 'disasters' && (
+          <div className="space-y-5">
+            {/* Simple Search + Severity + Category Chips */}
+            <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari bencana atau wilayah (cth: gempa, banjir, jakarta)..."
+                    className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-700 focus:outline-none focus:border-rose-500 bg-neutral-900 text-white placeholder:text-neutral-500"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white p-1"
+                      aria-label="Bersihkan pencarian"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="w-full sm:w-48">
+                  <CustomSelect
+                    id="select-severity"
+                    value={selectedSeverity}
+                    onChange={(val) => {
+                      setSelectedSeverity(val);
+                      setCurrentPage(1);
+                    }}
+                    options={[
+                      { value: 'all', label: 'Semua Keparahan' },
+                      { value: 'low', label: 'Rendah' },
+                      { value: 'medium', label: 'Sedang' },
+                      { value: 'high', label: 'Tinggi' },
+                      { value: 'extreme', label: 'Ekstrem' },
+                    ]}
+                  />
+                </div>
+
+                {hasDisasterFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetDisasterFilters}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-neutral-300 cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedHazardType('all');
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    selectedHazardType === 'all'
+                      ? 'bg-rose-700 text-white border-rose-600'
+                      : 'bg-neutral-900 text-neutral-300 border-neutral-700 hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Semua</span>
+                </button>
+                {hazardTypes.map((ht) => {
+                  const isSelected = selectedHazardType === String(ht.id);
+                  return (
+                    <button
+                      key={ht.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedHazardType(isSelected ? 'all' : String(ht.id));
+                        setCurrentPage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'bg-rose-700 text-white border-rose-600'
+                          : 'bg-neutral-900 text-neutral-300 border-neutral-700 hover:text-white'
+                      }`}
+                    >
+                      {renderHazardIcon(ht.slug, 'w-3.5 h-3.5')}
+                      <span>{ht.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {eventsError && (
+              <div className="p-4 rounded-2xl bg-rose-950/50 border border-rose-800/70 flex items-center justify-between gap-4">
+                <span className="text-xs text-rose-200">{eventsError}</span>
+                <button
+                  type="button"
+                  onClick={() => setReloadTrigger((v) => v + 1)}
+                  className="px-3 py-1.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Coba Lagi</span>
+                </button>
+              </div>
+            )}
+
+            {isLoadingEvents ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#121614] border border-neutral-800 rounded-2xl p-5 space-y-4 animate-pulse"
+                  >
+                    <div className="w-28 h-4 bg-neutral-800 rounded" />
+                    <div className="w-3/4 h-5 bg-neutral-700 rounded" />
+                    <div className="w-full h-10 bg-neutral-800 rounded-xl" />
+                  </div>
+                ))}
+              </div>
+            ) : events.length === 0 ? (
+              <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-8 text-center">
+                <EmptyState
+                  icon={<AlertCircle className="w-10 h-10 text-amber-400 mx-auto" />}
+                  title="Tidak Ada Kejadian Bencana"
+                  description="Coba ubah kata kunci atau bersihkan filter pencarian."
+                  action={
+                    hasDisasterFilters
+                      ? {
+                          label: 'Bersihkan Filter',
+                          onClick: handleResetDisasterFilters,
+                          variant: 'primary',
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {events.map((ev, idx) => {
+                    const sev = getSeverityBadge(ev.severity);
+                    const isSelected = selectedEventId === ev.id;
+
+                    return (
+                      <motion.article
+                        key={ev.id}
+                        initial={{ opacity: 0, y: 14 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.3, delay: (idx % 3) * 0.04 }}
+                        className={`bg-[#121614] rounded-2xl border p-5 flex flex-col justify-between transition-all ${
+                          isSelected
+                            ? 'border-rose-500 ring-2 ring-rose-500/20'
+                            : 'border-neutral-800 hover:border-rose-500/40'
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-rose-400">
+                              {renderHazardIcon(ev.hazard_type?.slug, 'w-3.5 h-3.5')}
+                              <span>{ev.hazard_type?.name || 'Bencana'}</span>
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border ${sev.badgeClass}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${sev.dotClass}`} />
+                              <span>{sev.label}</span>
+                            </span>
+                          </div>
+
+                          <h3 className="font-bold text-[15px] text-white line-clamp-2 leading-snug">
+                            <Link to={`/disasters/${ev.id}`} className="hover:text-rose-300">
+                              {ev.title}
+                            </Link>
+                          </h3>
+
+                          <div className="text-xs text-neutral-400 space-y-1">
+                            <div className="flex items-center gap-1.5 text-neutral-300">
+                              <MapPin className="w-3.5 h-3.5 text-rose-500/80 shrink-0" />
+                              <span className="truncate">{ev.region?.name || 'Wilayah Nasional'}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                              <span>{formatEventDate(ev.occurred_at)}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 pt-3 border-t border-neutral-800/80 flex items-center justify-between gap-2">
+                          {ev.coordinates?.latitude && ev.coordinates?.longitude ? (
+                            <button
+                              type="button"
+                              onClick={() => handleFocusOnMap(ev.id)}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
+                            >
+                              <Compass className="w-3.5 h-3.5 text-rose-400" />
+                              <span>Lihat di Peta</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-neutral-500">Wilayah Umum</span>
+                          )}
+
+                          <Link
+                            to={`/disasters/${ev.id}`}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold"
+                          >
+                            <span>Detail</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </div>
+
+                {lastPage > 1 && (
+                  <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <span className="text-xs text-neutral-400">
+                      Halaman <strong className="text-white">{currentPage}</strong> dari{' '}
+                      <strong className="text-white">{lastPage}</strong>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={currentPage <= 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>Sebelumnya</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={currentPage >= lastPage}
+                        onClick={() => setCurrentPage((p) => Math.min(lastPage, p + 1))}
+                        className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                      >
+                        <span>Berikutnya</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
-        {/* 5. EVENT CARDS LIST / GRID */}
-        <section aria-label="Daftar Kejadian Bencana" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-black text-white">
-                Hasil Pemantauan Bencana
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-neutral-800 text-neutral-300 border border-neutral-700">
-                {totalEvents}
-              </span>
+        {/* TAB 2: MINIMALIST SHELTER DIRECTORY */}
+        {activeTab === 'shelters' && (
+          <div className="space-y-5">
+            <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={shelterSearch}
+                  onChange={(e) => setShelterSearch(e.target.value)}
+                  placeholder="Cari nama shelter, alamat, atau kode rute..."
+                  className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-700 focus:outline-none focus:border-rose-500 bg-neutral-900 text-white placeholder:text-neutral-500"
+                />
+              </div>
+
+              <div className="w-full sm:w-52">
+                <CustomSelect
+                  id="select-facility"
+                  value={facilityFilter}
+                  onChange={setFacilityFilter}
+                  options={[
+                    { value: 'all', label: 'Semua Jenis Fasilitas' },
+                    { value: 'assembly_point', label: 'Titik Kumpul Lapangan' },
+                    { value: 'community_hall', label: 'Balai Warga / Aula' },
+                    { value: 'stadium', label: 'Stadion Olahraga' },
+                    { value: 'school', label: 'Sekolah / Kampus' },
+                    { value: 'health_facility', label: 'Fasilitas Kesehatan' },
+                    { value: 'tent_camp', label: 'Tenda Pengungsian' },
+                  ]}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAccessibleOnly((v) => !v)}
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                  accessibleOnly
+                    ? 'bg-sky-600 text-white border-sky-500'
+                    : 'bg-neutral-900 text-neutral-300 border-neutral-700 hover:text-white'
+                }`}
+              >
+                <Accessibility className="w-4 h-4" />
+                <span>Ramah Difabel &amp; Lansia</span>
+              </button>
             </div>
-            {hasActiveFilters && (
-              <span className="text-xs text-rose-400 font-semibold flex items-center gap-1">
-                <Filter className="w-3.5 h-3.5" /> Filter aktif
-              </span>
-            )}
-          </div>
 
-          {/* SKELETON LOADING STATE */}
-          {isLoading && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="bg-[#121614] border border-neutral-800 rounded-2xl p-5 space-y-4 animate-pulse shadow-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-24 h-5 bg-neutral-800 rounded-md" />
-                    <div className="w-16 h-5 bg-neutral-800 rounded-md" />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="w-3/4 h-5 bg-neutral-700 rounded-md" />
-                    <div className="w-full h-4 bg-neutral-800 rounded-md" />
-                  </div>
-                  <div className="space-y-2 pt-2 border-t border-neutral-800">
-                    <div className="w-1/2 h-3 bg-neutral-800 rounded-md" />
-                    <div className="w-2/3 h-3 bg-neutral-800 rounded-md" />
-                  </div>
-                  <div className="w-full h-9 bg-neutral-800 rounded-xl" />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* EMPTY STATE */}
-          {!isLoading && !errorMessage && events.length === 0 && (
-            <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-8 sm:p-12 text-center text-neutral-300">
-              <EmptyState
-                icon={<AlertCircle className="w-10 h-10 text-amber-400 mx-auto" />}
-                title="Tidak Ada Kejadian Bencana Ditemukan"
-                description={
-                  hasActiveFilters
-                    ? 'Kriteria pencarian atau filter yang Anda pilih tidak menghasilkan kejadian bencana. Silakan sesuaikan kata kunci atau bersihkan filter.'
-                    : 'Belum ada kejadian bencana yang tercatat pada sistem saat ini.'
-                }
-                action={
-                  hasActiveFilters
-                    ? {
-                        label: 'Bersihkan Semua Filter',
-                        onClick: handleResetFilters,
-                        variant: 'primary',
-                      }
-                    : undefined
-                }
-              />
-            </div>
-          )}
-
-          {/* EVENTS GRID */}
-          {!isLoading && !errorMessage && events.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {events.map((ev, idx) => {
-                const sev = getSeverityBadge(ev.severity);
-                const stat = getStatusBadge(ev.status);
-                const isSelected = selectedEventId === ev.id;
-                const isLive = ev.provenance_status === 'LIVE';
-
-                const severityAccent =
-                  ev.severity === 'high' || ev.severity === 'severe' || ev.severity === 'extreme'
-                    ? 'border-l-rose-500'
-                    : ev.severity === 'medium' || ev.severity === 'moderate'
-                    ? 'border-l-amber-500'
-                    : 'border-l-neutral-600';
-
-                const connectivity = ev.connectivity_state || (isLive ? 'LIVE' : 'STATIC');
-                const sourceLabel = ev.source_name || ev.provider_name || 'Sumber Terkurasi';
-
-                return (
-                  <motion.article
-                    key={ev.id}
-                    ref={(el) => {
-                      if (el) cardRefs.current.set(ev.id, el as HTMLDivElement);
-                      else cardRefs.current.delete(ev.id);
-                    }}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: (idx % 3) * 0.05 }}
-                    whileHover={{ y: -4, transition: { duration: 0.18 } }}
-                    className={`group bg-[#121614] rounded-2xl border border-l-[3px] ${severityAccent} transition-all duration-200 p-5 flex flex-col justify-between shadow-[0_12px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-[0_20px_40px_-14px_rgba(190,18,60,0.20)] ${
-                      isSelected
-                        ? 'border-rose-500 ring-2 ring-rose-500/20'
-                        : 'border-neutral-800 hover:border-rose-500/40'
-                    }`}
+            {sheltersLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#121614] border border-neutral-800 rounded-2xl p-5 space-y-4 animate-pulse"
                   >
-                    <div className="space-y-3">
-                      {/* Clean Header: Hazard Type + Single Severity/Status Pill */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="inline-flex items-center gap-1.5 min-w-0 text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                          {renderHazardIcon(ev.hazard_type?.slug, 'w-3.5 h-3.5 shrink-0')}
-                          <span className="truncate">{ev.hazard_type?.name || 'Bencana'}</span>
-                        </div>
+                    <div className="w-28 h-4 bg-neutral-800 rounded" />
+                    <div className="w-3/4 h-5 bg-neutral-700 rounded" />
+                    <div className="w-full h-12 bg-neutral-800 rounded-xl" />
+                  </div>
+                ))}
+              </div>
+            ) : filteredShelters.length === 0 ? (
+              <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-10 text-center space-y-2">
+                <Home className="w-9 h-9 text-neutral-600 mx-auto" />
+                <p className="text-sm font-bold text-white">Tidak ada shelter ditemukan</p>
+                <p className="text-xs text-neutral-400">
+                  Sesuaikan kata kunci pencarian atau filter fasilitas.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredShelters.map((shelter) => {
+                  const occPct =
+                    shelter.capacity && shelter.capacity > 0
+                      ? Math.min(100, Math.round((shelter.current_occupancy / shelter.capacity) * 100))
+                      : 0;
 
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border shrink-0 ${sev.badgeClass}`}
-                        >
-                          <span className={`w-1 h-2.5 rounded-[1px] ${sev.dotClass}`} aria-hidden="true" />
-                          <span>{stat.label} · {sev.label}</span>
-                        </span>
-                      </div>
-
-                      {/* Title & Single-Line Summary */}
-                      <div className="space-y-1">
-                        <h3 className="font-bold text-[15px] text-white line-clamp-2 leading-snug">
-                          <Link
-                            to={`/disasters/${ev.id}`}
-                            className="hover:text-rose-300 transition-colors focus:outline-none focus:underline"
-                          >
-                            {ev.title}
-                          </Link>
-                        </h3>
-                        {ev.description && (
-                          <p className="text-xs text-neutral-400 line-clamp-1 leading-relaxed">
-                            {ev.description}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Compact Metadata Strip */}
-                      <div className="pt-2.5 border-t border-neutral-800/80 space-y-1.5 text-xs text-neutral-400">
+                  return (
+                    <div
+                      key={shelter.id}
+                      className="bg-[#121614] rounded-2xl border border-neutral-800 hover:border-rose-500/40 p-5 flex flex-col justify-between transition-all"
+                    >
+                      <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 min-w-0 text-neutral-300">
-                            <MapPin className="w-3.5 h-3.5 text-rose-500/80 shrink-0" />
-                            <span className="truncate">{ev.region?.name || 'Wilayah Nasional'}</span>
+                          <span className="text-[10px] font-bold uppercase text-neutral-400">
+                            {getFacilityTypeLabel(shelter.facility_type)}
                           </span>
-                          <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-neutral-400">
-                            <Calendar className="w-3 h-3 text-neutral-500" />
-                            <span>{formatEventDate(ev.occurred_at)}</span>
-                          </span>
+                          {getShelterStatusBadge(shelter.operational_status)}
                         </div>
 
-                        {/* Compact Single-Line Provenance */}
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-neutral-500 truncate">{sourceLabel}</span>
-                          <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300 shrink-0">
-                            {ev.is_simulated ? 'SIMULASI' : `${connectivity}${ev.freshness_state === 'STALE' ? ' · STALE' : ''}`}
-                          </span>
+                        <div>
+                          <h3 className="text-[15px] font-bold text-white line-clamp-1">
+                            {shelter.name}
+                          </h3>
+                          <p className="text-xs text-neutral-400 mt-1 flex items-start gap-1.5 line-clamp-2">
+                            <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                            <span>{shelter.address}</span>
+                          </p>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-[#0d0f0e] border border-neutral-800/80 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-neutral-400 flex items-center gap-1">
+                              <Users className="w-3.5 h-3.5" /> Kapasitas
+                            </span>
+                            <span className="font-bold text-white">
+                              {shelter.current_occupancy} / {shelter.capacity ?? '—'} Jiwa
+                            </span>
+                          </div>
+                          {shelter.capacity && shelter.capacity > 0 && (
+                            <div className="w-full h-1.5 bg-neutral-800 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  occPct >= 90 ? 'bg-rose-500' : 'bg-emerald-500'
+                                }`}
+                                style={{ width: `${occPct}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                          {shelter.wheelchair_accessible && (
+                            <span className="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-800/60">
+                              Kursi Roda
+                            </span>
+                          )}
+                          {shelter.elderly_friendly && (
+                            <span className="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-800/60">
+                              Ramah Lansia
+                            </span>
+                          )}
+                          {shelter.has_sanitation && (
+                            <span className="px-2 py-0.5 rounded bg-neutral-900 text-neutral-300 border border-neutral-700">
+                              Sanitasi &amp; Air
+                            </span>
+                          )}
                         </div>
                       </div>
-                    </div>
 
-                    {/* Card Footer Actions */}
-                    <div className="mt-4 pt-3 border-t border-neutral-800/80 flex items-center justify-between gap-2">
-                      {ev.coordinates?.latitude && ev.coordinates?.longitude ? (
+                      <div className="mt-4 pt-3 border-t border-neutral-800/80 flex items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => handleFocusOnMap(ev.id)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer"
+                          onClick={() => handleFocusOnMap()}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
                         >
                           <Compass className="w-3.5 h-3.5 text-rose-400" />
-                          <span>Pusatkan Peta</span>
+                          <span>Lihat di Peta</span>
                         </button>
-                      ) : (
-                        <span className="text-[11px] text-neutral-500">Koordinat Umum</span>
-                      )}
 
-                      <Link
-                        to={`/disasters/${ev.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        <span>Detail</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 6. PAGINATION CONTROLS */}
-          {!isLoading && lastPage > 1 && (
-            <div className="bg-[#121614] border border-neutral-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 mt-6">
-              <span className="text-xs text-neutral-400">
-                Halaman <strong className="text-white">{currentPage}</strong> dari{' '}
-                <strong className="text-white">{lastPage}</strong> (Total {totalEvents} Kejadian)
-              </span>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={currentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>Sebelumnya</span>
-                </button>
-
-                {Array.from({ length: lastPage }, (_, i) => i + 1)
-                  .filter((p) => p === 1 || p === lastPage || Math.abs(p - currentPage) <= 1)
-                  .map((p, idx, arr) => {
-                    const isCurrent = p === currentPage;
-                    const prevP = arr[idx - 1];
-                    const showEllipsis = prevP && p - prevP > 1;
-
-                    return (
-                      <React.Fragment key={p}>
-                        {showEllipsis && <span className="px-1 text-neutral-600">...</span>}
                         <button
                           type="button"
-                          onClick={() => setCurrentPage(p)}
-                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                            isCurrent
-                              ? 'bg-rose-700 text-white shadow-xs'
-                              : 'bg-neutral-900 text-neutral-300 border border-neutral-700 hover:bg-neutral-800 hover:text-white'
-                          }`}
+                          onClick={() => void handleOpenShelterDetail(shelter.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
                         >
-                          {p}
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Detail</span>
                         </button>
-                      </React.Fragment>
-                    );
-                  })}
-
-                <button
-                  type="button"
-                  disabled={currentPage >= lastPage}
-                  onClick={() => setCurrentPage((p) => Math.min(lastPage, p + 1))}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-                >
-                  <span>Berikutnya</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        )}
       </main>
+
+      {/* SHELTER DETAIL MODAL */}
+      {selectedShelterDetail && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+          onClick={() => setSelectedShelterDetail(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-3xl bg-[#121614] border border-neutral-800 p-6 space-y-4 shadow-2xl text-neutral-100 relative"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedShelterDetail(null)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-neutral-300 cursor-pointer"
+              aria-label="Tutup"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="space-y-1 pr-8">
+              <div className="flex items-center gap-2">
+                {getShelterStatusBadge(selectedShelterDetail.operational_status)}
+                {selectedShelterDetail.is_verified && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5" /> Terverifikasi
+                  </span>
+                )}
+              </div>
+              <h3 className="text-lg font-black text-white">{selectedShelterDetail.name}</h3>
+              <p className="text-xs text-neutral-400">{selectedShelterDetail.address}</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#0d0f0e] border border-neutral-800 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-400">Kapasitas Saat Ini</span>
+                <span className="font-bold text-white">
+                  {selectedShelterDetail.current_occupancy} / {selectedShelterDetail.capacity ?? '—'} Jiwa
+                </span>
+              </div>
+              {selectedShelterDetail.evacuation_route_info?.corridor_name && (
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-400">Koridor Evakuasi</span>
+                  <span className="font-semibold text-rose-300">
+                    {selectedShelterDetail.evacuation_route_info.corridor_name}
+                  </span>
+                </div>
+              )}
+              {selectedShelterDetail.verified_by_agency && (
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-400">Verifikator</span>
+                  <span className="font-semibold text-neutral-200">
+                    {selectedShelterDetail.verified_by_agency}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              {selectedShelterDetail.contact_phone && (
+                <a
+                  href={`tel:${selectedShelterDetail.contact_phone}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Hubungi Posko</span>
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedShelterDetail(null);
+                  handleFocusOnMap();
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>Lihat di Peta</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
