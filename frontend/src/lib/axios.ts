@@ -39,7 +39,11 @@ export const getBackendBaseUrl = (): string => {
     return '';
   }
   const remoteBackend = parseExplicitRemoteUrl(import.meta.env.VITE_BACKEND_URL);
-  return remoteBackend ? remoteBackend.origin : '';
+  if (remoteBackend) {
+    return remoteBackend.origin;
+  }
+  const remoteApi = parseExplicitRemoteUrl(import.meta.env.VITE_API_BASE_URL);
+  return remoteApi ? remoteApi.origin : '';
 };
 
 /**
