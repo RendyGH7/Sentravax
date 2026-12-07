@@ -425,10 +425,19 @@ class IntelligenceService
             $clusterId = 'cluster_' . Str::random(10);
         }
 
-        $report->update(['cluster_id' => $clusterId]);
+        // Never mutate protected baseline records during advisory clustering
+        $persisted = false;
+        if (! $report->isBaselineRecord()) {
+            $report->update(['cluster_id' => $clusterId]);
+            $persisted = true;
+        } else {
+            $clusterId = $report->cluster_id ?? $clusterId;
+        }
 
         return [
             'cluster_id' => $clusterId,
+            'persisted' => $persisted,
+            'baseline_protected' => $report->isBaselineRecord(),
             'duplicate_suspected' => $isDuplicateSuspect,
             'is_duplicate_suspect' => $isDuplicateSuspect,
             'nearby_reports_count' => count($clusterCandidates),

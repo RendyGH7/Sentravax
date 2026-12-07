@@ -169,8 +169,13 @@ class UserReportController extends Controller
 
         $report = CommunityReport::find($reportId);
 
-        // Run deterministic AI clustering analysis (detect spatiotemporal duplicate cluster)
-        $clustering = $this->intelligenceService->analyzeAndClusterReport($report);
+        // Run deterministic AI clustering analysis (advisory & non-blocking)
+        $clustering = null;
+        try {
+            $clustering = $this->intelligenceService->analyzeAndClusterReport($report);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Non-blocking clustering skipped for user report #' . $report->id . ': ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,

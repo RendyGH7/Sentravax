@@ -317,4 +317,102 @@ class ReportMediaPrivacyTest extends TestCase
         $this->assertSame('different-private-bytes-v2', Storage::disk('local')->get($fileConflict));
         Storage::disk('public')->assertExists($fileConflict);
     }
+
+    public function test_baseline_report_remains_immutable_and_clustering_is_non_blocking(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        // Ensure baseline record #1 exists in this isolated transaction (or use existing #1)
+        $baseline1 = CommunityReport::find(1);
+        if (! $baseline1) {
+            DB::table('community_reports')->insert([
+                'id' => 1,
+                'tracking_code' => CommunityReport::generateTrackingCode(),
+                'user_id' => $this->owner->id,
+                'hazard_type_id' => $this->hazardType->id,
+                'region_id' => $this->region->id,
+                'title' => 'Baseline Report #1',
+                'description' => 'Immutable baseline report for clustering test.',
+                'photo_path' => null,
+                'status' => 'verified',
+                'cluster_id' => 'cluster_baseline_fixed',
+                'location' => DB::raw("ST_SetSRID(ST_MakePoint(106.8456, -6.2088), 4326)"),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $baseline1 = CommunityReport::findOrFail(1);
+        }
+
+        $origClusterId = $baseline1->cluster_id;
+        $origUpdatedAt = (string) $baseline1->updated_at;
+
+        // 1. Direct Eloquent update on baseline #1 MUST still be blocked by ProtectsBaselineRecords
+        try {
+            $baseline1->update(['title' => 'Attempted Mutation']);
+            $this->fail('Expected ProtectsBaselineRecords to block Eloquent update on baseline #1.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('dilindungi', $e->getMessage());
+        }
+
+        // 2. analyzeAndClusterReport() on baseline #1 MUST NOT throw or mutate baseline #1
+        $intelService = app(\App\Services\Intelligence\IntelligenceService::class);
+        $baselineClustering = $intelService->analyzeAndClusterReport($baseline1);
+        $this->assertFalse($baselineClustering['persisted']);
+        $this->assertTrue($baselineClustering['baseline_protected']);
+        $baseline1->refresh();
+        $this->assertSame($origClusterId, $baseline1->cluster_id);
+        $this->assertSame($origUpdatedAt, (string) $baseline1->updated_at);
+
+        // 3. Non-baseline report submission clusters normally and inherits nearby cluster_id
+        $r1 = $this->post('/api/v1/public/reports', [
+            'hazard_type_id' => $this->hazardType->id,
+            'region_id' => $this->region->id,
+            'title' => 'Laporan Non-Baseline 1',
+            'description' => 'Banjir lokal titik pertama.',
+            'latitude' => -6.3500,
+            'longitude' => 106.9500,
+            'photo' => UploadedFile::fake()->image('nb1.jpg', 80, 80),
+        ]);
+        $r1->assertStatus(201);
+        $cluster1 = $r1->json('data.clustering.cluster_id');
+        $this->assertNotEmpty($cluster1);
+        $this->assertTrue($r1->json('data.clustering.persisted'));
+
+        $r2 = $this->actingAs($this->owner)->post('/api/v1/user/reports', [
+            'hazard_type_id' => $this->hazardType->id,
+            'region_id' => $this->region->id,
+            'title' => 'Laporan Non-Baseline 2',
+            'description' => 'Banjir lokal titik kedua dekat titik pertama.',
+            'latitude' => -6.3505,
+            'longitude' => 106.9505,
+            'photo' => UploadedFile::fake()->image('nb2.jpg', 80, 80),
+        ]);
+        $r2->assertStatus(201);
+        $this->assertSame($cluster1, $r2->json('data.clustering.cluster_id'));
+        $this->assertTrue($r2->json('data.clustering.duplicate_suspected'));
+
+        // Baseline #1 remained completely untouched after new reports
+        $baseline1->refresh();
+        $this->assertSame($origClusterId, $baseline1->cluster_id);
+    }
+
+    public function test_non_blocking_clustering_failure_still_saves_report_with_http_201(): void
+    {
+        $mockIntel = $this->mock(\App\Services\Intelligence\IntelligenceService::class);
+        $mockIntel->shouldReceive('analyzeAndClusterReport')
+            ->once()
+            ->andThrow(new \RuntimeException('Simulated clustering engine failure'));
+
+        $rFail = $this->post('/api/v1/public/reports', [
+            'hazard_type_id' => $this->hazardType->id,
+            'region_id' => $this->region->id,
+            'title' => 'Laporan Tetap Tersimpan Saat Clustering Gagal',
+            'description' => 'Memastikan analisis bersifat non-blocking.',
+            'latitude' => -6.4000,
+            'longitude' => 106.9000,
+        ]);
+        $rFail->assertStatus(201);
+        $this->assertNull($rFail->json('data.clustering'));
+    }
 }

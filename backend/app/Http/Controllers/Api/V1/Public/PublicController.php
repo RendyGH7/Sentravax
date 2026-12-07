@@ -1127,8 +1127,13 @@ class PublicController extends Controller
 
         $report = CommunityReport::find($reportId);
 
-        // Run deterministic spatiotemporal clustering analysis
-        $clustering = $this->intelligenceService->analyzeAndClusterReport($report);
+        // Run deterministic spatiotemporal clustering analysis (advisory & non-blocking)
+        $clustering = null;
+        try {
+            $clustering = $this->intelligenceService->analyzeAndClusterReport($report);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Non-blocking clustering skipped for public report #' . $report->id . ': ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,
