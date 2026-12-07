@@ -116,15 +116,33 @@ QUEUE_CONNECTION=database
 PG_DUMP_PATH=/usr/bin/pg_dump
 ```
 
-Then run safe additive migrations and cache configuration:
+### 5.1 Migration Credential Isolation (DBA / Root vs Deployment User)
+**Never store `sentravax_migrator` credentials in `backend/.env`, `/etc/sentravax/backend.env`, Supervisor, or Cron.** Runtime (`www-data`, PHP-FPM, Supervisor, Cron) must permanently use `DB_USERNAME=sentravax_app`.
+
+Run migrations in a short-lived subshell with a temporary root-owned env file (`/run/sentravax-migrator.env`, `0600`), then shred it immediately:
+```bash
+# [DBA / root] Create temporary migration-only env file (never in backend/.env)
+sudo install -m 0600 -o root -g root /dev/null /run/sentravax-migrator.env
+# Populate DB_USERNAME=sentravax_migrator and DB_PASSWORD=<MIGRATOR_PASSWORD> inside /run/sentravax-migrator.env
+
+# [DBA / root] Execute migrations & verify triggers, then shred temporary credentials
+(
+  set -a
+  . /run/sentravax-migrator.env
+  set +a
+  cd /var/www/sentravax/backend && php artisan migrate --force
+)
+sudo shred -u /run/sentravax-migrator.env 2>/dev/null || sudo rm -f /run/sentravax-migrator.env
+```
+
+### 5.2 Runtime Optimization (`deploy` / `www-data` user, using `sentravax_app` only)
 ```bash
 cd /var/www/sentravax/backend
-php artisan migrate --force
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
-> **IMPORTANT**: Never run `php artisan migrate:fresh` or `db:ensure-baseline` in production.
+> **IMPORTANT**: Never run `php artisan migrate:fresh` or `db:ensure-baseline` in production. To rotate credentials, rotate `sentravax_app` (`ALTER ROLE sentravax_app WITH PASSWORD ...`), update `backend/.env`, and run `php artisan config:cache && php artisan queue:restart && sudo systemctl reload php8.4-fpm`; rotate `sentravax_migrator` offline in your password vault.
 
 ---
 
