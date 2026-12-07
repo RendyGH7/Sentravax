@@ -119,21 +119,23 @@ PG_DUMP_PATH=/usr/bin/pg_dump
 ### 5.1 Migration Credential Isolation (DBA / Root vs Deployment User)
 **Never store `sentravax_migrator` credentials in `backend/.env`, `/etc/sentravax/backend.env`, Supervisor, or Cron.** Runtime (`www-data`, PHP-FPM, Supervisor, Cron) must permanently use `DB_USERNAME=sentravax_app`.
 
-Run migrations in a short-lived subshell with a temporary root-owned env file (`/run/sentravax-migrator.env`, `0600`), then shred it immediately:
+Because `php artisan config:cache` writes static DB credentials into `bootstrap/cache/config.php`, simply exporting `DB_USERNAME` in a subshell would be ignored whenever `bootstrap/cache/config.php` exists. Run migrations in a short-lived subshell with `APP_CONFIG_CACHE` pointing to a non-existent `/run` path so Laravel bypasses the shared runtime config cache without modifying or deleting it:
 ```bash
 # [DBA / root] Create temporary migration-only env file (never in backend/.env)
 sudo install -m 0600 -o root -g root /dev/null /run/sentravax-migrator.env
-# Populate DB_USERNAME=sentravax_migrator and DB_PASSWORD=<MIGRATOR_PASSWORD> inside /run/sentravax-migrator.env
+# Populate DB_URL=, DB_USERNAME=sentravax_migrator, and DB_PASSWORD=<MIGRATOR_PASSWORD> inside /run/sentravax-migrator.env
 
-# [DBA / root] Execute migrations & verify triggers, then shred temporary credentials
+# [DBA / root] Execute migrations with isolated APP_CONFIG_CACHE & cleanup trap
 (
+  trap 'rm -f /run/sentravax-migrator.env' EXIT INT TERM
   set -a
   . /run/sentravax-migrator.env
   set +a
+  export APP_CONFIG_CACHE=/run/sentravax-migrator-config-bypass.php
   cd /var/www/sentravax/backend && php artisan migrate --force
 )
-sudo shred -u /run/sentravax-migrator.env 2>/dev/null || sudo rm -f /run/sentravax-migrator.env
 ```
+> Note: `/run` is typically `tmpfs` (RAM-backed); `shred` does not guarantee physical memory erasure on `tmpfs`, so strict `0600` `root:root` ownership, `trap` cleanup, and minimal secret lifetime are essential.
 
 ### 5.2 Runtime Optimization (`deploy` / `www-data` user, using `sentravax_app` only)
 ```bash
