@@ -425,8 +425,10 @@ class ConcurrentBackupAndRestoreRecoveryTest extends TestCase
         $decoded = json_decode($origJournal, true);
         $this->assertSame('hmac-sha256', $decoded['integrity']['algorithm']);
 
-        // No stray .tmp.* or .lock files left behind
-        $this->assertSame(['j.json'], array_map('basename', glob($journalDir . DIRECTORY_SEPARATOR . '*') ?: []));
+        // No stray .tmp.* files left behind; persistent .lock file remains safely
+        $journalEntries = array_map('basename', glob($journalDir . DIRECTORY_SEPARATOR . '*') ?: []);
+        sort($journalEntries);
+        $this->assertSame(['j.json', 'j.json.lock'], $journalEntries);
 
         // 1. Tampering journal (e.g. forging sql_status or target_db) fails HMAC check
         $tampered = $decoded;
@@ -439,13 +441,54 @@ class ConcurrentBackupAndRestoreRecoveryTest extends TestCase
             '--journal' => $journalPath,
         ])->assertExitCode(1);
 
-        // 2. Tampering promoted_files path outside manifest fails even if unsigned
+        // 2. Fail-closed: signed journal rejected if BACKUP_ENCRYPTION_KEY is missing/unset
         file_put_contents($journalPath, $origJournal);
+        Config::set('backup.encryption.key', null);
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleDir,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(1);
 
-        // 3. Concurrent restore lock check: hold exclusive flock on j.json.lock
-        $lockFp = fopen($journalPath . '.lock', 'c+');
-        $this->assertTrue(flock($lockFp, LOCK_EX | LOCK_NB));
+        // 3. Fail-closed: unsigned journal rejected while BACKUP_ENCRYPTION_KEY is active
+        Config::set('backup.encryption.key', $key);
+        $unsigned = $decoded;
+        unset($unsigned['integrity']);
+        file_put_contents($journalPath, json_encode($unsigned));
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleDir,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(1);
+
+        // 4. Real multi-process flock() concurrency test: child process holds lock while second restore attempts to run
+        file_put_contents($journalPath, $origJournal);
+        $holderScript = $this->tempRoot . DIRECTORY_SEPARATOR . 'hold_lock.php';
+        $readyFlag = $this->tempRoot . DIRECTORY_SEPARATOR . 'lock_ready.flag';
+        $stopFlag = $this->tempRoot . DIRECTORY_SEPARATOR . 'lock_stop.flag';
+        file_put_contents($holderScript, sprintf(
+            '<?php $fp = fopen(%s, "c+"); flock($fp, LOCK_EX); file_put_contents(%s, "1"); while (!is_file(%s)) { usleep(50000); } flock($fp, LOCK_UN); fclose($fp);',
+            var_export($journalPath . '.lock', true),
+            var_export($readyFlag, true),
+            var_export($stopFlag, true)
+        ));
+
+        $proc = proc_open(
+            sprintf('"%s" "%s"', PHP_BINARY, $holderScript),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertIsResource($proc);
+
         try {
+            $deadline = microtime(true) + 5.0;
+            while (! is_file($readyFlag) && microtime(true) < $deadline) {
+                usleep(50000);
+            }
+            $this->assertFileExists($readyFlag, 'Child lock holder process must acquire lock.');
+
             $this->artisan('sentravax:restore', [
                 'bundleDir' => $bundleDir,
                 '--skip-db' => true,
@@ -453,9 +496,11 @@ class ConcurrentBackupAndRestoreRecoveryTest extends TestCase
                 '--journal' => $journalPath,
             ])->assertExitCode(1);
         } finally {
-            flock($lockFp, LOCK_UN);
-            fclose($lockFp);
-            @unlink($journalPath . '.lock');
+            file_put_contents($stopFlag, '1');
+            foreach ($pipes as $p) {
+                @fclose($p);
+            }
+            proc_close($proc);
         }
     }
 }

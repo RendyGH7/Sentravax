@@ -267,6 +267,11 @@ class SentravaxRestoreCommand extends Command
         }
 
         $lockPath = $journalPath . '.lock';
+        if (is_link($lockPath)) {
+            throw new RuntimeException("Recovery journal lock file cannot be a symbolic link: {$lockPath}");
+        }
+
+        // Persistent lock file (intentionally never unlinked) avoids the POSIX flock() unlink race.
         $fp = @fopen($lockPath, 'c+');
         if (! $fp || ! flock($fp, LOCK_EX | LOCK_NB)) {
             if ($fp) {
@@ -283,9 +288,6 @@ class SentravaxRestoreCommand extends Command
         if (is_resource($fp)) {
             @flock($fp, LOCK_UN);
             @fclose($fp);
-        }
-        if (is_string($lockPath) && is_file($lockPath)) {
-            @unlink($lockPath);
         }
     }
 
@@ -336,12 +338,13 @@ class SentravaxRestoreCommand extends Command
             throw new RuntimeException('Corrupt or incomplete recovery journal. Inspect staging target manually before clearing the journal.');
         }
 
-        if ($rawMasterKey !== null && isset($decoded['integrity']['algorithm']) && $decoded['integrity']['algorithm'] === 'hmac-sha256') {
-            if (! $encryption->verifyJournalSignature($decoded, $rawMasterKey)) {
-                throw new RuntimeException('Recovery journal HMAC-SHA256 verification failed (wrong key or tampered journal).');
+        $journalAlg = $decoded['integrity']['algorithm'] ?? null;
+        if ($journalAlg !== null && $journalAlg !== 'none') {
+            if ($journalAlg !== 'hmac-sha256' || $rawMasterKey === null || ! $encryption->verifyJournalSignature($decoded, $rawMasterKey)) {
+                throw new RuntimeException('Recovery journal HMAC-SHA256 verification failed (missing key, wrong key, or tampered journal).');
             }
-        } elseif ($rawMasterKey !== null && ($manifest['encryption']['enabled'] ?? false)) {
-            throw new RuntimeException('Encrypted restore requires an HMAC-signed recovery journal.');
+        } elseif ($rawMasterKey !== null) {
+            throw new RuntimeException('Recovery journal lacks required HMAC-SHA256 signature while BACKUP_ENCRYPTION_KEY is active.');
         }
 
         if ($decoded['bundle_id'] !== $bundleId || ! hash_equals((string) $decoded['manifest_sha256'], $manifestSha256)) {
@@ -391,11 +394,12 @@ class SentravaxRestoreCommand extends Command
             throw new RuntimeException('Failed encoding recovery journal.');
         }
 
-        $tmpPath = $journalPath . '.tmp.' . bin2hex(random_bytes(4));
+        $tmpPath = $journalPath . '.tmp.' . bin2hex(random_bytes(8));
         if (@file_put_contents($tmpPath, $json, LOCK_EX) === false) {
             @unlink($tmpPath);
             throw new RuntimeException("Failed writing temporary recovery journal: {$tmpPath}");
         }
+        @chmod($tmpPath, 0600);
 
         if (! @rename($tmpPath, $journalPath)) {
             @unlink($tmpPath);

@@ -13,6 +13,7 @@
 - **Key Rotation**:
   1. Generate a new `BACKUP_ENCRYPTION_KEY` and deploy it to the backup runner environment.
   2. Retain the previous key in secure escrow until all backup bundles encrypted under the old key expire past `BACKUP_RETENTION_DAYS`.
+  3. **Operational Limitation**: Both the manifest HMAC (`sentravax-backup-manifest-hmac-v1`) and recovery journal HMAC (`sentravax-restore-journal-hmac-v1`) are derived from `BACKUP_ENCRYPTION_KEY` via HKDF-SHA-256. Resuming an interrupted restore session after key rotation requires supplying the original `BACKUP_ENCRYPTION_KEY` used when that bundle and journal were created.
 
 ## 2. Running Atomic Backup (`sentravax:backup`)
 

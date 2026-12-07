@@ -78,6 +78,11 @@ jobs:
           php artisan key:generate --force
           php artisan migrate --force
 
+      - name: Create isolated workflow temporary directory
+        run: |
+          WORK_TMP=$(mktemp -d)
+          echo "TMPDIR=$WORK_TMP" >> "$GITHUB_ENV"
+
       - name: Run Backup, Concurrent Mutation, Restore Recovery, and Media Privacy Tests on Linux
         working-directory: backend
         env:
@@ -90,7 +95,9 @@ jobs:
         run: |
           php artisan test tests/Feature/BackupAndRestoreDrillTest.php tests/Feature/ConcurrentBackupAndRestoreRecoveryTest.php tests/Feature/ReportMediaPrivacyTest.php
 
-      - name: Cleanup temporary test artifacts
+      - name: Cleanup workflow-owned temporary directory
         if: always()
         run: |
-          rm -rf /tmp/svx_* /tmp/sentravax_* || true
+          if [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ]; then
+            rm -rf "$TMPDIR"
+          fi
