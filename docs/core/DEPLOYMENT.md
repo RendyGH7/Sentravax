@@ -32,11 +32,30 @@ This guide covers server preparation, domain/TLS setup, build, Nginx reverse pro
 Create a dedicated production database (never share with development, demo, or test databases):
 
 ```sql
-CREATE DATABASE sentravax_prod WITH OWNER postgres ENCODING 'UTF8';
+-- 1. Provision separate migrator (owner) and runtime app (least-privilege) roles
+CREATE ROLE sentravax_migrator LOGIN PASSWORD '<STRONG_MIGRATOR_PASSWORD>' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE ROLE sentravax_app LOGIN PASSWORD '<STRONG_APP_PASSWORD>' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+
+CREATE DATABASE sentravax_prod WITH OWNER sentravax_migrator ENCODING 'UTF8';
 \c sentravax_prod
 CREATE EXTENSION IF NOT EXISTS postgis;
 SELECT PostGIS_Version();
+
+-- 2. Harden schema and grant least-privilege DML only to sentravax_app
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+ALTER SCHEMA public OWNER TO sentravax_migrator;
+GRANT USAGE ON SCHEMA public TO sentravax_app;
+
+-- Run after migrations as sentravax_migrator:
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sentravax_app;
+REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public FROM sentravax_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sentravax_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE sentravax_migrator IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sentravax_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE sentravax_migrator IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO sentravax_app;
 ```
+> Verify `pg_auth_members` has zero direct or indirect membership between `sentravax_app` and `sentravax_migrator`.
 
 ---
 
@@ -143,10 +162,11 @@ php artisan view:cache
 Install entries from [deploy/cron/sentravax-scheduler](../../deploy/cron/sentravax-scheduler) into `www-data` crontab:
 - `* * * * * cd /var/www/sentravax/backend && php artisan schedule:run >> /dev/null 2>&1`
 - `0 2 * * * cd /var/www/sentravax/backend && php artisan sentravax:backup >> /var/log/sentravax/backup.log 2>&1`
-- `0 3 * * * find /var/www/sentravax/backend/storage/app/backups -name "sentravax_backup_*.sql" -mtime +14 -delete`
+- `0 3 * * * cd /var/www/sentravax/backend && php artisan sentravax:prune-backups >> /var/log/sentravax/backup.log 2>&1`
 
-Verify registered schedules:
+Verify worker & schedule status:
 ```bash
+sudo supervisorctl status sentravax-worker:*
 php artisan schedule:list
 ```
 Note: External sync feeds only execute for sources marked `status = active`. Keep unconfigured feeds `pending` until valid endpoints/credentials are verified.
@@ -160,25 +180,23 @@ Note: External sync feeds only execute for sources marked `status = active`. Kee
 cd /var/www/sentravax/backend
 php artisan sentravax:backup
 ```
-Creates a timestamped bundle at `storage/app/backups/sentravax_backup_YYYY_MM_DD_His/` containing:
-- `database.sql` (PostgreSQL + PostGIS dump, no `.env` or secrets)
-- `public_uploads.tar.gz` (consistent snapshot of `storage/app/public` user uploads)
-- `manifest.json` (file sizes and SHA-256 checksums for integrity verification)
+Creates a timestamped, encrypted v2.1 bundle at `storage/app/backups/sentravax_backup_YYYY_MM_DD_His_<rand>/` containing:
+- `database.sql.enc` (`AES-256-GCM` encrypted PostgreSQL + PostGIS dump, no `.env` or secrets)
+- `public_uploads.tar.gz.enc` & `private_uploads.tar.gz.enc` (consistent snapshots of `storage/app/public` and `storage/app/private`)
+- `manifest.json` (`HKDF-SHA-256` + `HMAC-SHA-256` authenticated manifest with SHA-256 checksums)
 
-**Off-Server & Encryption Recommendation**: Sync completed backup bundles to encrypted off-server object storage (e.g., S3/R2 with server-side encryption or `gpg` / `age` client-side encryption) and retain local copies for 14 days.
+**Offsite S3 Backup**: Disabled by default (`BACKUP_OFFSITE_ENABLED=false`). Enable only after provisioning S3-compatible credentials (`AWS_*`).
 
 ### 8.2 Full Restore (Database + Uploaded Media)
-1. Verify checksums in `manifest.json` (`sha256sum database.sql public_uploads.tar.gz`).
-2. Restore database to a clean target database:
+Run `sentravax:restore` using an allowlisted staging database and `sentravax_migrator` credentials (if restoring from offsite S3, download the verified bundle directory to local staging first):
 ```bash
-psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE sentravax_restore;"
-psql -h 127.0.0.1 -U postgres -d sentravax_restore -v ON_ERROR_STOP=1 -f /path/to/sentravax_backup_YYYY_MM_DD_His/database.sql
+cd /var/www/sentravax/backend
+php artisan sentravax:restore /var/www/sentravax/backend/storage/app/backups/sentravax_backup_YYYY_MM_DD_His \
+  --target-db=sentravax_staging \
+  --require-signed-manifest \
+  --journal=/var/www/sentravax/backend/storage/app/backups/restore_journal.json
 ```
-3. Restore uploaded media files:
-```bash
-tar -xzf /path/to/sentravax_backup_YYYY_MM_DD_His/public_uploads.tar.gz -C /var/www/sentravax/backend/storage/app/public
-```
-4. Verify PostGIS, table count (`39`), migrations (`26`), `storage:link`, and uploaded image accessibility before switching traffic.
+Verify PostGIS, baseline triggers (`pg_trigger`), `storage:link`, and private/public media accessibility before switching traffic.
 
 ---
 
