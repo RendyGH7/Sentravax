@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Block direct public access to legacy community report uploads
+    RewriteRule ^storage/community_reports(/.*)?$ - [R=404,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

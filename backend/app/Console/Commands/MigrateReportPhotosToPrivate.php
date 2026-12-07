@@ -42,16 +42,21 @@ class MigrateReportPhotosToPrivate extends Command
             count($privateFiles)
         ));
 
+        $missing = 0;
         foreach ($rows as $row) {
             $onPublic = $publicDisk->exists($row->photo_path);
             $onPrivate = $privateDisk->exists($row->photo_path);
+            if (! $onPublic && ! $onPrivate) {
+                $missing++;
+            }
             $this->line(sprintf(
-                '  Report #%d [%s]: %s (public=%s, private=%s)',
+                '  Report #%d [%s]: %s (public=%s, private=%s%s)',
                 $row->id,
                 $row->status,
                 $row->photo_path,
                 $onPublic ? 'yes' : 'no',
-                $onPrivate ? 'yes' : 'no'
+                $onPrivate ? 'yes' : 'no',
+                (! $onPublic && ! $onPrivate) ? ', MISSING' : ''
             ));
         }
 
@@ -62,23 +67,36 @@ class MigrateReportPhotosToPrivate extends Command
             }
 
             $restored = 0;
+            $rollbackConflicts = 0;
             foreach ($privateFiles as $file) {
+                if (! str_starts_with($file, 'community_reports/')) {
+                    continue;
+                }
                 if (! $publicDisk->exists($file)) {
                     $publicDisk->put($file, $privateDisk->get($file));
                     $restored++;
+                } else {
+                    $privHash = hash_file('sha256', $privateDisk->path($file));
+                    $pubHash = hash_file('sha256', $publicDisk->path($file));
+                    if ($privHash !== $pubHash) {
+                        $rollbackConflicts++;
+                        $this->error("Rollback conflict (not overwritten): {$file}");
+                    }
                 }
             }
-            $this->info("Rollback complete: restored {$restored} file(s) to public disk.");
-            return self::SUCCESS;
+            $this->info("Rollback complete: restored={$restored}, conflicts={$rollbackConflicts}.");
+            return $rollbackConflicts > 0 ? self::FAILURE : self::SUCCESS;
         }
 
         if (! $this->option('execute')) {
-            $this->warn('[DRY-RUN] No files were moved or modified. Pass --execute to migrate.');
+            $this->warn("[DRY-RUN] No files were moved or modified (missing_db_files={$missing}). Pass --execute to migrate.");
             return self::SUCCESS;
         }
 
         $migrated = 0;
         $pruned = 0;
+        $conflicts = 0;
+        $failed = 0;
 
         foreach ($publicFiles as $file) {
             if (! str_starts_with($file, 'community_reports/')) {
@@ -86,21 +104,44 @@ class MigrateReportPhotosToPrivate extends Command
             }
 
             $sourceFull = $publicDisk->path($file);
-            if (! $privateDisk->exists($file)) {
-                $privateDisk->put($file, $publicDisk->get($file));
+            if (! is_file($sourceFull)) {
+                $failed++;
+                $this->error("Source unreadable: {$file}");
+                continue;
             }
-            $targetFull = $privateDisk->path($file);
 
-            if (is_file($sourceFull) && is_file($targetFull) && hash_file('sha256', $sourceFull) === hash_file('sha256', $targetFull)) {
+            $sourceHash = hash_file('sha256', $sourceFull);
+
+            if ($privateDisk->exists($file)) {
+                $targetFull = $privateDisk->path($file);
+                if (! is_file($targetFull) || hash_file('sha256', $targetFull) !== $sourceHash) {
+                    $conflicts++;
+                    $this->error("Destination conflict (different file exists, not overwritten): {$file}");
+                    continue;
+                }
+            } else {
+                $copied = $privateDisk->put($file, $publicDisk->get($file));
+                if (! $copied) {
+                    $failed++;
+                    $this->error("Copy failed: {$file}");
+                    continue;
+                }
+            }
+
+            $targetFull = $privateDisk->path($file);
+            if (is_file($targetFull) && hash_file('sha256', $targetFull) === $sourceHash) {
                 $migrated++;
                 if ($this->option('prune-public')) {
                     $publicDisk->delete($file);
                     $pruned++;
                 }
+            } else {
+                $failed++;
+                $this->error("Checksum verification failed: {$file}");
             }
         }
 
-        $this->info("Migration complete: verified={$migrated}, pruned_from_public={$pruned}.");
-        return self::SUCCESS;
+        $this->info("Migration complete: verified={$migrated}, pruned_from_public={$pruned}, conflicts={$conflicts}, missing_db_files={$missing}, failed={$failed}.");
+        return ($conflicts > 0 || $failed > 0) ? self::FAILURE : self::SUCCESS;
     }
 }

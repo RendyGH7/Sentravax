@@ -367,8 +367,7 @@ XML;
     }
 
     /**
-     * Test 8: Foto laporan publik tetap dapat diakses via HTTP.
-     * Uploaded image in storage/app/public/community_reports/ is accessible via /storage/...
+     * Test 8: Akses langsung /storage/community_reports/* harus diblokir (404) untuk publik (Phase 8.9).
      */
     public function test_8_public_report_photo_remains_accessible_via_http(): void
     {
@@ -379,7 +378,7 @@ XML;
 
         try {
             $response = $this->get('/storage/community_reports/' . $filename);
-            $response->assertStatus(200);
+            $response->assertStatus(404);
         } finally {
             Storage::disk('public')->delete('community_reports/' . $filename);
         }

@@ -1,0 +1,77 @@
+name: linux-security-ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-backup-and-media-security:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: sentravax_ci_password
+          POSTGRES_DB: sentravax_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d sentravax_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.3 with GD, OpenSSL, Zlib, PgSQL
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, gd, openssl, zlib, fileinfo, exif
+          tools: composer:v2
+          coverage: none
+
+      - name: Install PostgreSQL client tools (pg_dump / psql)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Install backend Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare isolated testing environment
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: sentravax_test
+          DB_USERNAME: postgres
+          DB_PASSWORD: sentravax_ci_password
+        run: |
+          cp -n .env.example .env || true
+          php artisan key:generate --force
+          php artisan migrate --force
+
+      - name: Run Backup, Restore, and Media Privacy Tests on Linux
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: sentravax_test
+          DB_USERNAME: postgres
+          DB_PASSWORD: sentravax_ci_password
+        run: |
+          php artisan test tests/Feature/BackupAndRestoreDrillTest.php tests/Feature/ReportMediaPrivacyTest.php

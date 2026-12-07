@@ -219,9 +219,102 @@ class ReportMediaPrivacyTest extends TestCase
         $resAfter = $this->actingAs($this->admin)->get("/api/v1/media/reports/{$reportId}/photo");
         $resAfter->assertStatus(200);
 
-        // Rollback restores file to public disk
+        // Rollback restores file to public disk while preserving private copy
         $this->artisan('media:migrate-report-photos', ['--execute' => true, '--rollback' => true])
             ->assertExitCode(0);
         Storage::disk('public')->assertExists($legacyPath);
+        Storage::disk('local')->assertExists($legacyPath);
+    }
+
+    public function test_direct_storage_community_reports_url_is_blocked_for_guests(): void
+    {
+        Storage::fake('public');
+        $legacyPath = 'community_reports/direct_access_probe.jpg';
+        $this->createDummyJpegOnDisk('public', $legacyPath);
+
+        $this->get('/storage/community_reports/direct_access_probe.jpg')->assertStatus(404);
+        $this->get('/storage/community_reports/nested/probe.png')->assertStatus(404);
+    }
+
+    public function test_report_status_changes_and_deletion_never_expose_private_media(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $path = 'community_reports/lifecycle_evidence.jpg';
+        $this->createDummyJpegOnDisk('local', $path);
+        $trackingCode = CommunityReport::generateTrackingCode();
+
+        $reportId = $this->insertReport([
+            'tracking_code' => $trackingCode,
+            'status' => 'pending',
+            'photo_path' => $path,
+        ]);
+
+        // Verify via Admin
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/reports/{$reportId}/verify", [
+            'status' => 'verified',
+            'notes' => 'Terverifikasi oleh admin.',
+        ])->assertStatus(200);
+
+        $this->getJson("/api/v1/public/reports/{$trackingCode}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.photo_url', null);
+        Storage::disk('public')->assertMissing($path);
+
+        // Reject via Intelligence
+        $this->actingAs($this->intelligence)->postJson("/api/v1/intel/reports/{$reportId}/verify", [
+            'status' => 'rejected',
+            'notes' => 'Duplikat laporan.',
+        ])->assertStatus(200);
+
+        $this->getJson("/api/v1/public/reports/{$trackingCode}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.photo_url', null);
+        Storage::disk('public')->assertMissing($path);
+
+        // Delete via Admin: private file is retained (not auto-deleted or moved to public)
+        $this->actingAs($this->admin)->deleteJson("/api/v1/admin/reports/{$reportId}")
+            ->assertStatus(200);
+
+        Storage::disk('local')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
+        $this->actingAs($this->admin)->getJson("/api/v1/media/reports/{$reportId}/photo")->assertStatus(404);
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/media/reports/{$reportId}/photo")->assertStatus(401);
+    }
+
+    public function test_migration_command_dry_run_idempotency_and_conflict_safety(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $fileA = 'community_reports/mig_a.jpg';
+        $this->createDummyJpegOnDisk('public', $fileA);
+
+        // 1. Default dry-run does not move or copy
+        $this->artisan('media:migrate-report-photos')->assertExitCode(0);
+        Storage::disk('local')->assertMissing($fileA);
+        Storage::disk('public')->assertExists($fileA);
+
+        // 2. --execute without --prune-public keeps source intact
+        $this->artisan('media:migrate-report-photos', ['--execute' => true])->assertExitCode(0);
+        Storage::disk('local')->assertExists($fileA);
+        Storage::disk('public')->assertExists($fileA);
+
+        // 3. Re-running --execute is idempotent
+        $this->artisan('media:migrate-report-photos', ['--execute' => true])->assertExitCode(0);
+        Storage::disk('local')->assertExists($fileA);
+
+        // 4. Destination conflict (different file in local) is NOT overwritten and fails safely
+        $fileConflict = 'community_reports/conflict.jpg';
+        Storage::disk('public')->put($fileConflict, 'public-bytes-v1');
+        Storage::disk('local')->put($fileConflict, 'different-private-bytes-v2');
+
+        $this->artisan('media:migrate-report-photos', ['--execute' => true, '--prune-public' => true])
+            ->assertExitCode(1);
+
+        $this->assertSame('different-private-bytes-v2', Storage::disk('local')->get($fileConflict));
+        Storage::disk('public')->assertExists($fileConflict);
     }
 }

@@ -72,11 +72,11 @@ Route::get('/health', function () {
             'version' => '1.0.0',
             'status' => $isHealthy ? 'operational' : 'degraded',
             'database' => $dbConnected ? 'connected' : 'disconnected',
-            'postgis' => $postgisVersion,
+            'postgis' => app()->isProduction() ? ($dbConnected ? 'available' : 'unavailable') : $postgisVersion,
             'storage' => $storageWritable ? 'writable' : 'unwritable',
             'queue' => $queueStatus,
             'latest_telemetry_sync' => $latestSync?->synced_at,
-            'framework' => 'Laravel ' . app()->version(),
+            'framework' => app()->isProduction() ? 'Laravel' : 'Laravel ' . app()->version(),
             'environment' => app()->environment(),
         ],
         'meta' => [
