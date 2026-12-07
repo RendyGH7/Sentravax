@@ -34,7 +34,17 @@ class AiInsight extends Model
             'recommendations' => 'array',
             'confidence_score' => 'decimal:3',
             'evidence' => 'array',
+            'is_baseline' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (AiInsight $insight): void {
+            if ($insight->getAttribute('is_baseline') === null) {
+                $insight->setAttribute('is_baseline', false);
+            }
+        });
     }
 
     public function getConfidenceLevelAttribute(): string
@@ -52,7 +62,7 @@ class AiInsight extends Model
 
     use ProtectsBaselineRecords;
 
-    public const BASELINE_IDS = [1];
+    public const BASELINE_COLUMN = 'is_baseline';
 
     public function region(): BelongsTo
     {

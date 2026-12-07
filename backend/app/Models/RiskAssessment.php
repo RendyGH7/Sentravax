@@ -34,12 +34,22 @@ class RiskAssessment extends Model
             'affected_population_estimate' => 'integer',
             'calculation_factors' => 'array',
             'assessed_at' => 'datetime',
+            'is_baseline' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (RiskAssessment $assessment): void {
+            if ($assessment->getAttribute('is_baseline') === null) {
+                $assessment->setAttribute('is_baseline', false);
+            }
+        });
     }
 
     use ProtectsBaselineRecords;
 
-    public const BASELINE_IDS = [1];
+    public const BASELINE_COLUMN = 'is_baseline';
 
     /**
      * Scope for dynamic regional multi-hazard assessments produced by the Risk Engine,

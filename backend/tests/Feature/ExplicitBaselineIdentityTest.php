@@ -182,8 +182,11 @@ class ExplicitBaselineIdentityTest extends TestCase
             User::factory()->create(['email' => 'user@sentravax.id', 'role' => 'user']);
         }
 
-        // Clear any baseline rows in this isolated transaction and insert a regular citizen report at id = 1
-        DB::table('community_reports')->whereIn('id', [1, 9])->delete();
+        // Clear any baseline rows in this isolated transaction (requires owner/maintenance trigger disable)
+        // and re-enable protection before inserting a regular citizen report at id = 1.
+        DB::statement('ALTER TABLE community_reports DISABLE TRIGGER trg_community_reports_protect_baseline');
+        DB::table('community_reports')->whereIn('id', [1, 9])->orWhere('is_baseline', true)->delete();
+        DB::statement('ALTER TABLE community_reports ENABLE TRIGGER trg_community_reports_protect_baseline');
         DB::table('community_reports')->insert([
             'id' => 1,
             'tracking_code' => CommunityReport::generateTrackingCode(),

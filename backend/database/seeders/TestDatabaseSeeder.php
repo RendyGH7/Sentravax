@@ -14,11 +14,6 @@ class TestDatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Align data_sources ID sequence so seeded baseline sources receive IDs 2..7
-        if (DataSource::count() === 0) {
-            DB::statement("SELECT setval('data_sources_id_seq', 1, true)");
-        }
-
         $this->call([
             DatabaseSeeder::class,
         ]);
@@ -27,9 +22,6 @@ class TestDatabaseSeeder extends Seeder
         DataSource::where('name', 'like', '%BMKG%')->update([
             'status' => 'active',
         ]);
-
-        // Ensure data_sources sequence sits above protected baseline IDs (<= 7)
-        DB::statement("SELECT setval('data_sources_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM data_sources), 1), 10))");
 
         // Ensure seeded Shelters have PostGIS Point geometry populated
         foreach (Shelter::whereNull('location')->whereNotNull('latitude')->whereNotNull('longitude')->get() as $shelter) {

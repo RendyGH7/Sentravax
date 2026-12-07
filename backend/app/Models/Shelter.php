@@ -13,7 +13,7 @@ class Shelter extends Model
 {
     use SoftDeletes, ProtectsBaselineRecords;
 
-    public const BASELINE_IDS = [1, 2, 3, 4, 5];
+    public const BASELINE_COLUMN = 'is_baseline';
 
     protected $table = 'shelters';
 
@@ -57,12 +57,22 @@ class Shelter extends Model
             'verified_at' => 'datetime',
             'evacuation_route_info' => 'array',
             'provenance_metadata' => 'array',
+            'is_baseline' => 'boolean',
         ];
     }
 
     protected static function booted(): void
     {
+        static::creating(function (Shelter $shelter): void {
+            if ($shelter->getAttribute('is_baseline') === null) {
+                $shelter->setAttribute('is_baseline', false);
+            }
+        });
+
         static::saved(function (Shelter $shelter) {
+            if ($shelter->isBaselineRecord()) {
+                return;
+            }
             if ($shelter->latitude !== null && $shelter->longitude !== null) {
                 DB::statement('
                     UPDATE shelters

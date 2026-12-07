@@ -13,7 +13,7 @@ class HazardEvent extends Model
 
     protected $table = 'hazard_events';
 
-    public const BASELINE_IDS = [1];
+    public const BASELINE_COLUMN = 'is_baseline';
 
     protected $fillable = [
         'region_id',
@@ -35,7 +35,17 @@ class HazardEvent extends Model
             'occurred_at' => 'datetime',
             'reported_at' => 'datetime',
             'source_metadata' => 'array',
+            'is_baseline' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (HazardEvent $event): void {
+            if ($event->getAttribute('is_baseline') === null) {
+                $event->setAttribute('is_baseline', false);
+            }
+        });
     }
 
     public function region(): BelongsTo

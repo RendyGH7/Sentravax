@@ -287,9 +287,29 @@ class SentravaxMasterSeeder extends Seeder
             ],
         ];
 
+        $baselineKeys = [
+            'https://api.bmkg.go.id/public/weather' => 'svx-baseline-source-bmkg-weather',
+            'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json' => 'svx-baseline-source-bmkg-tews',
+            'https://magma.vsi.esdm.go.id/api/v1' => 'svx-baseline-source-pvmbg',
+            'https://dataspace.copernicus.eu/api' => 'svx-baseline-source-copernicus',
+            'https://sentravax.id/data/curated-baseline' => 'svx-baseline-source-curated',
+            'https://www.bmkg.go.id/alerts/nowcast/id' => 'svx-baseline-source-bmkg-cap',
+        ];
+
         foreach ($sources as $src) {
-            if (! DataSource::where('name', $src['name'])->exists()) {
-                DataSource::create($src);
+            $baselineKey = $baselineKeys[$src['endpoint_url']] ?? null;
+            $exists = $baselineKey
+                ? DataSource::where('baseline_key', $baselineKey)->exists()
+                : DataSource::where('name', $src['name'])->exists();
+
+            if (! $exists) {
+                $payload = $src;
+                $payload['metadata'] = isset($src['metadata']) ? json_encode($src['metadata']) : null;
+                $payload['is_baseline'] = $baselineKey !== null;
+                $payload['baseline_key'] = $baselineKey;
+                $payload['created_at'] = now();
+                $payload['updated_at'] = now();
+                DB::table('data_sources')->insert($payload);
             }
         }
     }
@@ -483,10 +503,18 @@ class SentravaxMasterSeeder extends Seeder
             ],
         ];
 
-        foreach ($events as $ev) {
-            $event = HazardEvent::where('title', $ev['title'])->first();
-            if (! $event) {
-                $event = HazardEvent::create([
+        foreach ($events as $index => $ev) {
+            $isBaseline = $index === 0;
+            $baselineKey = $isBaseline ? 'svx-baseline-hazard-event-1' : null;
+
+            $exists = $isBaseline
+                ? DB::table('hazard_events')->where('baseline_key', $baselineKey)->exists()
+                : HazardEvent::where('title', $ev['title'])->exists();
+
+            if (! $exists) {
+                $lon = (float) $ev['lon'];
+                $lat = (float) $ev['lat'];
+                DB::table('hazard_events')->insert([
                     'title' => $ev['title'],
                     'description' => $ev['description'],
                     'hazard_type_id' => $ev['hazard_type_id'],
@@ -496,14 +524,13 @@ class SentravaxMasterSeeder extends Seeder
                     'status' => $ev['status'],
                     'occurred_at' => $ev['occurred_at'],
                     'reported_at' => $ev['reported_at'],
-                    'source_metadata' => $ev['source_metadata'],
+                    'source_metadata' => json_encode($ev['source_metadata']),
+                    'is_baseline' => $isBaseline,
+                    'baseline_key' => $baselineKey,
+                    'location' => DB::raw("ST_SetSRID(ST_MakePoint({$lon}, {$lat}), 4326)"),
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
-
-                DB::statement('
-                    UPDATE hazard_events 
-                    SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)
-                    WHERE id = ?
-                ', [$ev['lon'], $ev['lat'], $event->id]);
             }
         }
     }
@@ -734,13 +761,11 @@ class SentravaxMasterSeeder extends Seeder
                 }
             }
 
-            // Seed Risk Assessment 1 (Baseline)
-            $riskAssessment = RiskAssessment::where('id', 1)->first()
-                ?? RiskAssessment::where('region_id', $regionEast->id)->where('hazard_type_id', $floodType->id)->first();
+            // Seed Risk Assessment Baseline (identified explicitly by baseline_key, never overwriting existing rows)
+            $riskAssessment = RiskAssessment::where('baseline_key', 'svx-baseline-risk-assessment-1')->first();
 
             if (! $riskAssessment) {
-                DB::table('risk_assessments')->insert([
-                    'id' => 1,
+                $riskAssessmentId = DB::table('risk_assessments')->insertGetId([
                     'region_id' => $regionEast->id,
                     'hazard_type_id' => $floodType->id,
                     'hazard_event_id' => $floodEvent?->id,
@@ -757,17 +782,18 @@ class SentravaxMasterSeeder extends Seeder
                         'population_exposure' => 'dense',
                         'historical_frequency' => 'high',
                     ]),
+                    'is_baseline' => true,
+                    'baseline_key' => 'svx-baseline-risk-assessment-1',
                     'assessed_at' => now(),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                $riskAssessment = RiskAssessment::find(1);
+                $riskAssessment = RiskAssessment::find($riskAssessmentId);
             }
 
-            // Seed AI Insight 1 (Baseline)
-            if (! DB::table('ai_insights')->where('id', 1)->exists()) {
+            // Seed AI Insight Baseline (identified explicitly by baseline_key)
+            if (! DB::table('ai_insights')->where('baseline_key', 'svx-baseline-ai-insight-1')->exists()) {
                 DB::table('ai_insights')->insert([
-                    'id' => 1,
                     'title' => 'Proyeksi Kenaikan Genangan DAS Ciliwung 6 Jam Ke Depan',
                     'risk_assessment_id' => $riskAssessment->id,
                     'region_id' => $regionEast->id,
@@ -785,6 +811,8 @@ class SentravaxMasterSeeder extends Seeder
                         'sensor_node' => 'Ciliwung-Hilir-04',
                         'water_level_threshold_exceeded' => true,
                     ]),
+                    'is_baseline' => true,
+                    'baseline_key' => 'svx-baseline-ai-insight-1',
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
@@ -1042,9 +1070,20 @@ class SentravaxMasterSeeder extends Seeder
             ],
         ];
 
-        foreach ($shelters as $sData) {
-            if (! Shelter::where('name', $sData['name'])->exists()) {
-                Shelter::create($sData);
+        foreach ($shelters as $idx => $sData) {
+            $baselineKey = 'svx-baseline-shelter-' . ($idx + 1);
+            if (! DB::table('shelters')->where('baseline_key', $baselineKey)->exists()) {
+                $lon = (float) $sData['longitude'];
+                $lat = (float) $sData['latitude'];
+                $payload = $sData;
+                $payload['evacuation_route_info'] = json_encode($sData['evacuation_route_info']);
+                $payload['provenance_metadata'] = json_encode($sData['provenance_metadata']);
+                $payload['is_baseline'] = true;
+                $payload['baseline_key'] = $baselineKey;
+                $payload['location'] = DB::raw("ST_SetSRID(ST_MakePoint({$lon}, {$lat}), 4326)");
+                $payload['created_at'] = now();
+                $payload['updated_at'] = now();
+                DB::table('shelters')->insert($payload);
             }
         }
     }

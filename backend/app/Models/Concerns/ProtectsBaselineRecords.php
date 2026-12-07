@@ -70,8 +70,18 @@ trait ProtectsBaselineRecords
         });
 
         static::updating(function ($model) {
-            // DataSource models are permitted to update sync timestamps and connectivity status
+            // DataSource models are permitted to update sync timestamps and connectivity status,
+            // but immutable baseline identity columns remain protected.
             if (class_basename($model) === 'DataSource') {
+                if ($model->isBaselineRecord() && $model->isDirty(['is_baseline', 'baseline_key', 'name', 'provider', 'endpoint_url'])) {
+                    throw new RuntimeException(
+                        sprintf(
+                            "Operasi ditolak: Identitas baseline DataSource #%s dilindungi dari modifikasi.",
+                            $model->getKey()
+                        )
+                    );
+                }
+
                 return;
             }
 
@@ -177,11 +187,13 @@ trait ProtectsBaselineRecords
                             $matchQuery->where($uCol, $row[$uCol]);
                         }
 
-                        if ($hasAllUniqueCols && $matchQuery->exists()) {
+                        $matchedBaseline = $hasAllUniqueCols ? $matchQuery->first() : null;
+                        if ($matchedBaseline !== null) {
                             throw new RuntimeException(
                                 sprintf(
-                                    "Operasi query builder ditolak: Konflik unique key upsert menargetkan record baseline %s.",
-                                    class_basename($this->model)
+                                    "Operasi query builder ditolak: Konflik unique key upsert menargetkan record baseline %s #%s.",
+                                    class_basename($this->model),
+                                    $matchedBaseline->getKey()
                                 )
                             );
                         }

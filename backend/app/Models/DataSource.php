@@ -12,7 +12,7 @@ class DataSource extends Model
 
     use ProtectsBaselineRecords;
 
-    public const BASELINE_IDS = [2, 3, 4, 5, 6, 7];
+    public const BASELINE_COLUMN = 'is_baseline';
 
     protected $fillable = [
         'name',
@@ -49,7 +49,17 @@ class DataSource extends Model
             'sync_interval_minutes' => 'integer',
             'rate_limit_rpm' => 'integer',
             'metadata' => 'array',
+            'is_baseline' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (DataSource $source): void {
+            if ($source->getAttribute('is_baseline') === null) {
+                $source->setAttribute('is_baseline', false);
+            }
+        });
     }
 
     public function getFreshnessInfoAttribute(): array

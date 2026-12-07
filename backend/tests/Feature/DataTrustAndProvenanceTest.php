@@ -168,13 +168,13 @@ class DataTrustAndProvenanceTest extends TestCase
             }
         }
 
-        // 5. Data Sources 2..7
-        foreach ([2, 3, 4, 5, 6, 7] as $dsId) {
-            $ds = DataSource::find($dsId);
-            $this->assertNotNull($ds);
+        // 5. Baseline Data Sources (explicitly identified via is_baseline)
+        $baselineSources = DataSource::where('is_baseline', true)->get();
+        $this->assertCount(6, $baselineSources);
+        foreach ($baselineSources as $ds) {
             try {
                 $ds->delete();
-                $this->fail("Expected RuntimeException when deleting baseline DataSource #{$dsId}");
+                $this->fail("Expected RuntimeException when deleting baseline DataSource #{$ds->id}");
             } catch (\RuntimeException $e) {
                 $this->assertStringContainsString('dilindungi dari penghapusan', $e->getMessage());
             }
