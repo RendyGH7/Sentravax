@@ -118,11 +118,8 @@ class PublicReportTrackingSecurityTest extends TestCase
         $verifiedRes = $this->getJson("/api/v1/public/reports/{$verified->tracking_code}");
         $verifiedRes->assertStatus(200)
             ->assertJsonPath('data.status', 'verified')
+            ->assertJsonPath('data.photo_url', null)
             ->assertJsonMissingPath('data.moderation_notes');
-        $this->assertEquals(
-            Storage::disk('public')->url('community_reports/verified_photo.png'),
-            $verifiedRes->json('data.photo_url')
-        );
 
         $rejectedRes = $this->getJson("/api/v1/public/reports/{$rejected->tracking_code}");
         $rejectedRes->assertStatus(200)

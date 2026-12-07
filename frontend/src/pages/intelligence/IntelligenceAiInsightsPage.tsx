@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { intelligenceService } from '../../services/intelligence-service';
+import { resolveAuthorizedMediaUrl } from '../../lib/axios';
 import type {
   ProactiveAiInsightItem,
   CommunityReportQueueItem,
@@ -998,16 +999,16 @@ export const IntelligenceAiInsightsPage: React.FC = () => {
                         <span className="text-[10px] font-mono uppercase text-[#8A8A8A]">Lampiran Dokumentasi</span>
                         <div className="flex items-center gap-1.5 font-bold text-xs text-[#FFFFFF]">
                           <Camera className="w-3.5 h-3.5 text-[#F59E0B]" />
-                          <span>{selectedReport.photo_path || selectedReport.photo_url ? '1 Foto Lapangan' : 'Tidak Ada'}</span>
+                          <span>{selectedReport.photo_url ? '1 Foto Lapangan' : 'Tidak Ada'}</span>
                         </div>
                       </div>
-                      {(selectedReport.photo_url || selectedReport.photo_path) && (
+                      {selectedReport.photo_url && (
                         <div className="rounded-xl overflow-hidden border border-[#333333] bg-[#000000]">
                           <img
-                            src={selectedReport.photo_url || `/storage/${selectedReport.photo_path}`}
+                            src={resolveAuthorizedMediaUrl(selectedReport.photo_url)}
                             alt="Bukti Lapangan"
                             className="w-full h-40 object-cover hover:scale-105 transition-transform duration-200 cursor-pointer"
-                            onClick={() => window.open(selectedReport.photo_url || `/storage/${selectedReport.photo_path}`, '_blank')}
+                            onClick={() => window.open(resolveAuthorizedMediaUrl(selectedReport.photo_url), '_blank', 'noopener,noreferrer')}
                           />
                         </div>
                       )}

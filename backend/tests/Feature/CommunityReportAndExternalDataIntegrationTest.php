@@ -50,25 +50,27 @@ class CommunityReportAndExternalDataIntegrationTest extends TestCase
         $reportId = $response->json('data.id');
         $photoUrl = $response->json('data.photo_url');
 
-        $this->assertNotNull($photoUrl);
+        // Phase 8.8: Public report submissions do not expose private photo URLs publicly
+        $this->assertNull($photoUrl);
 
         try {
             $report = CommunityReport::find($reportId);
             $this->assertNotNull($report->photo_path);
 
-            // Assert file exists on public disk
-            Storage::disk('public')->assertExists($report->photo_path);
+            // Assert file exists on private local disk and NOT on public disk
+            Storage::disk('local')->assertExists($report->photo_path);
+            Storage::disk('public')->assertMissing($report->photo_path);
 
-            // Assert HTTP access to the storage route succeeds
-            $storagePath = parse_url($photoUrl, PHP_URL_PATH);
-            $imgResponse = $this->get($storagePath);
-            $imgResponse->assertStatus(200);
-            $this->assertStringContainsString('image', $imgResponse->headers->get('Content-Type'));
+            // Guest cannot access private report photo via authorized media endpoint
+            $this->getJson("/api/v1/media/reports/{$reportId}/photo")->assertStatus(401);
 
             // Assert path traversal is blocked
             $traversalResponse = $this->get('/storage/../.env');
             $traversalResponse->assertStatus(404);
         } finally {
+            if (isset($report) && $report?->photo_path) {
+                Storage::disk('local')->delete($report->photo_path);
+            }
             if ($reportId && !in_array($reportId, CommunityReport::BASELINE_IDS, true)) {
                 DB::table('community_reports')->where('id', $reportId)->delete();
             }

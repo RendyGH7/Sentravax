@@ -135,7 +135,7 @@ class UserReportController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $this->imageSanitizer->sanitizeAndStore($request->file('photo'), 'community_reports', 'public');
+            $photoPath = $this->imageSanitizer->sanitizeAndStore($request->file('photo'), 'community_reports', 'local');
         }
 
         $user = $request->user();

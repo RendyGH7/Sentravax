@@ -46,15 +46,15 @@ class CommunityReport extends Model
     ];
 
     /**
-     * Resolves the full public URL for the report documentation photo.
+     * Resolves the authorized API media URL for the report documentation photo.
      */
     public function getPhotoUrlAttribute(): ?string
     {
-        if (empty($this->photo_path)) {
+        if (empty($this->photo_path) || empty($this->id)) {
             return null;
         }
 
-        return Storage::disk('public')->url($this->photo_path);
+        return "/api/v1/media/reports/{$this->id}/photo";
     }
 
     protected function casts(): array

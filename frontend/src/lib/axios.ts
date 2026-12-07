@@ -61,6 +61,18 @@ export const getBaseApiUrl = (): string => {
 };
 
 /**
+ * Resolve an authorized backend media URL (e.g., /api/v1/media/reports/{id}/photo)
+ * against the active backend origin. Never falls back to public /storage/ paths.
+ */
+export const resolveAuthorizedMediaUrl = (photoUrl?: string | null): string | undefined => {
+  if (!photoUrl) return undefined;
+  if (photoUrl.startsWith('/')) {
+    return `${getBackendBaseUrl()}${photoUrl}`;
+  }
+  return photoUrl;
+};
+
+/**
  * Core Axios client for SENTRAVAX SPA.
  * - withCredentials: true ensures HttpOnly session cookies are transmitted on every request.
  * - withXSRFToken: true ensures Axios automatically extracts XSRF-TOKEN cookie and passes X-XSRF-TOKEN header.

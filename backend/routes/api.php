@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminShelterController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\Intelligence\IntelligenceCenterController;
+use App\Http\Controllers\Api\V1\Media\ReportMediaController;
 use App\Http\Controllers\Api\V1\Notification\NotificationController;
 use App\Http\Controllers\Api\V1\Public\PublicController;
 use App\Http\Controllers\Api\V1\Public\PublicEmergencyDirectoryController;
@@ -139,6 +140,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     Route::get('/me/notification-preferences', [NotificationController::class, 'getPreferences'])->name('api.me.notification-preferences');
     Route::put('/me/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.me.notification-preferences.update');
+
+    // Authorized Private Report Media Streaming (Role: admin, intelligence, or report owner)
+    Route::get('/media/reports/{id}/photo', [ReportMediaController::class, 'show'])
+        ->middleware(['role:user,admin,intelligence', 'token.ability', 'throttle:api'])
+        ->name('api.media.reports.photo');
 });
 
 // ==========================================

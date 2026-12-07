@@ -19,6 +19,7 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { adminService, type AdminReportItem } from '../../services/admin-service';
+import { resolveAuthorizedMediaUrl } from '../../lib/axios';
 import { publicService } from '../../services/public-service';
 import type { HazardTypeItem } from '../../types';
 import { toast } from 'sonner';
@@ -438,11 +439,11 @@ export const AdminReportsPage: React.FC = () => {
                 </p>
               </div>
 
-              {(inspectedReport.photo_url || inspectedReport.photo_path) && (
+              {inspectedReport.photo_url && (
                 <div>
                   <label className="font-semibold text-[#374151] block mb-1">Foto Bukti Kejadian</label>
                   <img
-                    src={inspectedReport.photo_url || `/storage/${inspectedReport.photo_path}`}
+                    src={resolveAuthorizedMediaUrl(inspectedReport.photo_url)}
                     alt="Foto kejadian"
                     className="w-full h-44 object-cover rounded-xl border border-[#E5E7EB]"
                   />

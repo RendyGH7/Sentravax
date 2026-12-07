@@ -26,7 +26,7 @@ class ImageSanitizerService
      *
      * @throws ImageSanitizationException
      */
-    public function sanitizeAndStore(UploadedFile $file, string $directory = 'community_reports', string $disk = 'public'): string
+    public function sanitizeAndStore(UploadedFile $file, string $directory = 'community_reports', string $disk = 'local'): string
     {
         // 1. Verify file validity
         if (! $file->isValid()) {

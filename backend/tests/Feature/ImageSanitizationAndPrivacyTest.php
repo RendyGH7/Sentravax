@@ -263,30 +263,27 @@ class ImageSanitizationAndPrivacyTest extends TestCase
         $reportId = $response->json('data.id');
         $photoUrl = $response->json('data.photo_url');
 
-        $this->assertNotNull($photoUrl);
+        // Phase 8.8: Public submission does not leak private photo URL
+        $this->assertNull($photoUrl);
 
         try {
             $report = CommunityReport::find($reportId);
             $this->assertNotNull($report->photo_path);
 
-            // Storage disk verification
-            Storage::disk('public')->assertExists($report->photo_path);
-
-            // Access via HTTP endpoint
-            $urlPath = parse_url($photoUrl, PHP_URL_PATH);
-            $httpRes = $this->get($urlPath);
-            $httpRes->assertStatus(200);
+            // Private local storage disk verification
+            Storage::disk('local')->assertExists($report->photo_path);
+            Storage::disk('public')->assertMissing($report->photo_path);
 
             // Forensic confirmation: Stored image has NO GPS
-            $fullPath = Storage::disk('public')->path($report->photo_path);
+            $fullPath = Storage::disk('local')->path($report->photo_path);
             if (function_exists('exif_read_data')) {
                 $exif = @exif_read_data($fullPath, 'GPS');
                 $hasGps = $exif && (!empty($exif['GPSLatitude']) || !empty($exif['GPSLatitudeRef']));
                 $this->assertFalse($hasGps);
             }
         } finally {
-            if ($report?->photo_path) {
-                Storage::disk('public')->delete($report->photo_path);
+            if (isset($report) && $report?->photo_path) {
+                Storage::disk('local')->delete($report->photo_path);
             }
             DB::table('community_reports')->where('id', $reportId)->delete();
         }
@@ -316,23 +313,24 @@ class ImageSanitizationAndPrivacyTest extends TestCase
         $reportId = $response->json('data.id');
         $photoUrl = $response->json('data.photo_url');
 
-        $this->assertNotNull($photoUrl);
+        $this->assertSame("/api/v1/media/reports/{$reportId}/photo", $photoUrl);
 
         try {
             $report = CommunityReport::find($reportId);
             $this->assertNotNull($report->photo_path);
 
-            Storage::disk('public')->assertExists($report->photo_path);
+            Storage::disk('local')->assertExists($report->photo_path);
+            Storage::disk('public')->assertMissing($report->photo_path);
 
-            $fullPath = Storage::disk('public')->path($report->photo_path);
+            $fullPath = Storage::disk('local')->path($report->photo_path);
             if (function_exists('exif_read_data')) {
                 $exif = @exif_read_data($fullPath, 'GPS');
                 $hasGps = $exif && (!empty($exif['GPSLatitude']) || !empty($exif['GPSLatitudeRef']));
                 $this->assertFalse($hasGps, 'User portal upload MUST also strip all GPS coordinates.');
             }
         } finally {
-            if ($report?->photo_path) {
-                Storage::disk('public')->delete($report->photo_path);
+            if (isset($report) && $report?->photo_path) {
+                Storage::disk('local')->delete($report->photo_path);
             }
             DB::table('community_reports')->where('id', $reportId)->delete();
         }

@@ -3,6 +3,7 @@ import { useLatestRequest, isRequestCanceled } from '../../hooks/useLatestReques
 import { Link } from 'react-router-dom';
 import { PATHS } from '../../app/router/paths';
 import { userService } from '../../services/user-service';
+import { resolveAuthorizedMediaUrl } from '../../lib/axios';
 import type { CommunityReportItem, CommunityReportDetail } from '../../types';
 import { 
   FileText, 
@@ -318,7 +319,7 @@ export const UserReportsPage: React.FC = () => {
                     </label>
                     <div className="rounded-xl overflow-hidden border border-[#E5E7EB]">
                       <img
-                        src={reportDetail.photo_url}
+                        src={resolveAuthorizedMediaUrl(reportDetail.photo_url)}
                         alt="Bukti Lapangan"
                         className="w-full max-h-60 object-cover"
                       />

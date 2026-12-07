@@ -419,7 +419,6 @@ XML;
         $hazardType = HazardType::first();
         $region = Region::first();
         $photoPath = 'community_reports/consistent_evidence_' . uniqid() . '.jpg';
-        $expectedUrl = Storage::disk('public')->url($photoPath);
 
         $trackingCode = \App\Models\CommunityReport::generateTrackingCode();
 
@@ -437,18 +436,20 @@ XML;
             'updated_at' => now(),
         ]);
 
+        $expectedAuthorizedUrl = "/api/v1/media/reports/{$reportId}/photo";
+
         try {
-            // 1. Public Endpoint: GET /api/v1/public/reports/{trackingCode}
+            // 1. Public Endpoint: GET /api/v1/public/reports/{trackingCode} must NOT leak private report photo_url
             $publicRes = $this->getJson("/api/v1/public/reports/{$trackingCode}");
             $publicRes->assertStatus(200);
-            $this->assertEquals($expectedUrl, $publicRes->json('data.photo_url'),
-                'Public endpoint photo_url must match expected public storage URL.');
+            $this->assertNull($publicRes->json('data.photo_url'),
+                'Public tracking endpoint must not expose private report photo_url.');
 
             // 2. User Portal Endpoint: GET /api/v1/user/reports/{id}
             $userRes = $this->actingAs($this->citizenUser)->getJson("/api/v1/user/reports/{$reportId}");
             $userRes->assertStatus(200);
-            $this->assertEquals($expectedUrl, $userRes->json('data.photo_url'),
-                'User Portal endpoint photo_url must match expected public storage URL.');
+            $this->assertEquals($expectedAuthorizedUrl, $userRes->json('data.photo_url'),
+                'User Portal endpoint photo_url must match authorized media endpoint URL.');
 
             // 3. Admin Moderation Endpoint: GET /api/v1/admin/reports
             $adminRes = $this->actingAs($this->adminUser)->getJson("/api/v1/admin/reports?status=pending");
@@ -456,8 +457,8 @@ XML;
             $adminReports = collect($adminRes->json('data.data') ?? $adminRes->json('data') ?? []);
             $adminItem = $adminReports->firstWhere('id', $reportId);
             $this->assertNotNull($adminItem);
-            $this->assertEquals($expectedUrl, $adminItem['photo_url'],
-                'Admin Moderation endpoint photo_url must match expected public storage URL.');
+            $this->assertEquals($expectedAuthorizedUrl, $adminItem['photo_url'],
+                'Admin Moderation endpoint photo_url must match authorized media endpoint URL.');
 
             // 4. Intelligence Center Endpoint: GET /api/v1/intel/reports/queue
             $intelRes = $this->actingAs($this->intelUser)->getJson("/api/v1/intel/reports/queue?status=pending");
@@ -465,8 +466,8 @@ XML;
             $intelReports = collect($intelRes->json('data.data') ?? $intelRes->json('data') ?? []);
             $intelItem = $intelReports->firstWhere('id', $reportId);
             $this->assertNotNull($intelItem);
-            $this->assertEquals($expectedUrl, $intelItem['photo_url'],
-                'Intelligence Center endpoint photo_url must match expected public storage URL.');
+            $this->assertEquals($expectedAuthorizedUrl, $intelItem['photo_url'],
+                'Intelligence Center endpoint photo_url must match authorized media endpoint URL.');
         } finally {
             DB::table('community_reports')->where('id', $reportId)->delete();
         }

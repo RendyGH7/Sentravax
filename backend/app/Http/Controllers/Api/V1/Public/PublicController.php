@@ -1086,7 +1086,7 @@ class PublicController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $this->imageSanitizer->sanitizeAndStore($request->file('photo'), 'community_reports', 'public');
+            $photoPath = $this->imageSanitizer->sanitizeAndStore($request->file('photo'), 'community_reports', 'local');
         }
 
         // Optional authenticated user, otherwise null for guest
@@ -1138,7 +1138,7 @@ class PublicController extends Controller
                 'tracking_code' => $report->tracking_code,
                 'title' => $report->title,
                 'status' => $report->status,
-                'photo_url' => $report->photo_url,
+                'photo_url' => null,
                 'clustering' => $clustering,
                 'created_at' => $report->created_at->toIso8601String(),
             ],
@@ -1193,7 +1193,7 @@ class PublicController extends Controller
                 'status' => $report->status,
                 'hazard_type' => $report->hazardType,
                 'region' => $report->region,
-                'photo_url' => $report->status === 'rejected' ? null : $report->photo_url,
+                'photo_url' => null,
                 'created_at' => $report->created_at->toIso8601String(),
                 'verified_at' => $report->verified_at?->toIso8601String(),
             ],
