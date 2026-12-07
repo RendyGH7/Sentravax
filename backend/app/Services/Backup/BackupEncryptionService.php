@@ -174,6 +174,41 @@ class BackupEncryptionService
         return hash_equals($expected, $hmac);
     }
 
+    /**
+     * Derive a dedicated 32-byte recovery-journal signing key via HKDF-SHA256.
+     */
+    public function deriveJournalSigningKey(string $rawMasterKey): string
+    {
+        $master = $this->parseKey($rawMasterKey);
+        if ($master === null) {
+            throw new RuntimeException('Master key is required to derive journal signing key.');
+        }
+
+        return hash_hkdf('sha256', $master, 32, 'sentravax-restore-journal-hmac-v1');
+    }
+
+    public function signJournal(array $journalWithoutIntegrity, string $rawMasterKey): string
+    {
+        $signingKey = $this->deriveJournalSigningKey($rawMasterKey);
+        $canonical = $this->canonicalJson($journalWithoutIntegrity);
+
+        return hash_hmac('sha256', $canonical, $signingKey);
+    }
+
+    public function verifyJournalSignature(array $journal, string $rawMasterKey): bool
+    {
+        $hmac = $journal['integrity']['hmac'] ?? null;
+        if (! is_string($hmac) || $hmac === '') {
+            return false;
+        }
+
+        $payload = $journal;
+        unset($payload['integrity']);
+        $expected = $this->signJournal($payload, $rawMasterKey);
+
+        return hash_equals($expected, $hmac);
+    }
+
     private function canonicalJson(array $data): string
     {
         $normalized = $this->sortRecursive($data);

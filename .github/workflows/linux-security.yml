@@ -16,7 +16,7 @@ jobs:
 
     services:
       postgres:
-        image: postgis/postgis:16-3.4
+        image: postgis/postgis:18-3.7
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: sentravax_ci_password
@@ -43,8 +43,22 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Install PostgreSQL client tools (pg_dump / psql)
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install PostgreSQL 18 client tools (pg_dump / psql)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates gnupg lsb-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+
+      - name: Verify PostgreSQL 18 and PostGIS 3.7 compatibility
+        env:
+          PGPASSWORD: sentravax_ci_password
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -d sentravax_test -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+          psql -h 127.0.0.1 -p 5432 -U postgres -d sentravax_test -c "SELECT version(), postgis_full_version();"
 
       - name: Install backend Composer dependencies
         working-directory: backend
@@ -64,7 +78,7 @@ jobs:
           php artisan key:generate --force
           php artisan migrate --force
 
-      - name: Run Backup, Restore, and Media Privacy Tests on Linux
+      - name: Run Backup, Concurrent Mutation, Restore Recovery, and Media Privacy Tests on Linux
         working-directory: backend
         env:
           DB_CONNECTION: pgsql
@@ -74,4 +88,9 @@ jobs:
           DB_USERNAME: postgres
           DB_PASSWORD: sentravax_ci_password
         run: |
-          php artisan test tests/Feature/BackupAndRestoreDrillTest.php tests/Feature/ReportMediaPrivacyTest.php
+          php artisan test tests/Feature/BackupAndRestoreDrillTest.php tests/Feature/ConcurrentBackupAndRestoreRecoveryTest.php tests/Feature/ReportMediaPrivacyTest.php
+
+      - name: Cleanup temporary test artifacts
+        if: always()
+        run: |
+          rm -rf /tmp/svx_* /tmp/sentravax_* || true

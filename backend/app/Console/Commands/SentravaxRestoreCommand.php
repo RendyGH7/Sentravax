@@ -11,6 +11,9 @@ class SentravaxRestoreCommand extends Command
     private const HARD_BLOCKED_DATABASES = ['sentravax_db', 'sentravax_demo', 'postgres', 'template0', 'template1'];
     private const MAX_ARCHIVE_ENTRIES = 10000;
     private const MAX_ARCHIVE_BYTES = 536870912; // 512 MB
+    private const MAX_JOURNAL_BYTES = 5242880; // 5 MB
+    private const VALID_SQL_STATUSES = ['pending', 'committed', 'skipped'];
+    private const VALID_MEDIA_STATUSES = ['pending', 'in_progress', 'rolled_back', 'completed'];
 
     /**
      * Internal hook strictly for PHPUnit failure-injection testing (inactive outside unit tests).
@@ -22,12 +25,13 @@ class SentravaxRestoreCommand extends Command
                             {--target-db= : Explicitly allowlisted staging PostgreSQL database name for restore}
                             {--public-dir= : Target directory for restored public media}
                             {--private-dir= : Target directory for restored private media}
+                            {--journal= : Path to recovery journal JSON file for resumable restore}
                             {--allow-existing : Explicitly permit restore into a target database that already contains tables}
                             {--overwrite-media : Explicitly permit overwriting existing differing media files}
                             {--require-signed-manifest : Fail if manifest does not carry a valid HMAC-SHA256 signature}
                             {--skip-db : Skip PostgreSQL restore (media/checksum verification only)}';
 
-    protected $description = 'Verify manifest HMAC, archive safety, and checksums before restoring into an allowlisted staging target';
+    protected $description = 'Verify manifest HMAC, archive safety, and checksums before restoring with an atomic locked recovery journal';
 
     public function handle(BackupEncryptionService $encryption): int
     {
@@ -39,11 +43,15 @@ class SentravaxRestoreCommand extends Command
             return self::FAILURE;
         }
 
-        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        $manifestRaw = (string) file_get_contents($manifestPath);
+        $manifest = json_decode($manifestRaw, true);
         if (! is_array($manifest) || ! isset($manifest['components']) || ! is_array($manifest['components'])) {
             $this->error('Invalid manifest.json format.');
             return self::FAILURE;
         }
+
+        $manifestSha256 = hash('sha256', $manifestRaw);
+        $bundleId = (string) ($manifest['bundle_id'] ?? $manifestSha256);
 
         $targetDb = $this->option('target-db');
         if (! $this->option('skip-db')) {
@@ -71,7 +79,6 @@ class SentravaxRestoreCommand extends Command
             return self::FAILURE;
         }
 
-        // Verify manifest HMAC-SHA256 when present or required (v2.1+ encrypted bundles)
         $integrityAlg = (string) ($manifest['integrity']['algorithm'] ?? 'none');
         if ($integrityAlg === 'hmac-sha256') {
             if (! $hasKey || ! $encryption->verifyManifestSignature($manifest, (string) $encryptionKey)) {
@@ -83,13 +90,37 @@ class SentravaxRestoreCommand extends Command
             return self::FAILURE;
         }
 
+        $journalPath = $this->option('journal') ? (string) $this->option('journal') : null;
+        $journalLockFp = null;
+        $journalLockPath = null;
+        $journal = null;
+
+        if ($journalPath !== null) {
+            try {
+                [$journalLockFp, $journalLockPath] = $this->acquireJournalLock($journalPath);
+                $journal = $this->loadOrInitJournal(
+                    $journalPath,
+                    $bundleId,
+                    $manifestSha256,
+                    $this->option('skip-db') ? null : (string) $targetDb,
+                    $manifest,
+                    $encryption,
+                    $hasKey ? (string) $encryptionKey : null
+                );
+            } catch (\Throwable $e) {
+                $this->releaseJournalLock($journalLockFp, $journalLockPath);
+                $this->error($e->getMessage());
+                return self::FAILURE;
+            }
+        }
+
         $tempWorkDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'svx_restore_' . bin2hex(random_bytes(6));
         mkdir($tempWorkDir, 0755, true);
 
         try {
             $resolvedArtifacts = [];
 
-            // Phase 1: Pre-flight verification & decryption of ALL components before ANY side effect
+            // Phase 1: Pre-flight verification & decryption of ALL components
             foreach (['database', 'public_media', 'private_media'] as $componentKey) {
                 $component = $manifest['components'][$componentKey] ?? null;
                 if (! is_array($component) || ($component['status'] ?? '') !== 'ok') {
@@ -127,7 +158,7 @@ class SentravaxRestoreCommand extends Command
                 }
             }
 
-            // Phase 2: Validate raw USTAR TAR headers & stage extraction BEFORE touching target DB or target dirs
+            // Phase 2: Validate raw USTAR TAR headers & stage extraction
             $stagedMedia = [];
             foreach (['public_media' => $this->option('public-dir'), 'private_media' => $this->option('private-dir')] as $key => $targetDir) {
                 if (isset($resolvedArtifacts[$key]) && is_string($targetDir) && $targetDir !== '') {
@@ -140,37 +171,76 @@ class SentravaxRestoreCommand extends Command
                         $targetDir,
                         (bool) $this->option('overwrite-media')
                     );
-                    $stagedMedia[] = ['staged' => $stagedDir, 'target' => $targetDir, 'files' => (array) ($manifest['components'][$key]['files'] ?? [])];
+                    $stagedMedia[$key] = ['staged' => $stagedDir, 'target' => $targetDir, 'files' => (array) ($manifest['components'][$key]['files'] ?? [])];
                 }
             }
 
-            // Phase 3: Verify target PostgreSQL database exists and check existing-tables guard
-            $psql = null;
+            // Phase 3 & 4: Execute SQL restore (or verify DB non-empty when journal claims sql_status=committed)
+            $sqlAlreadyCommitted = $journal !== null && ($journal['sql_status'] ?? '') === 'committed';
             if (! $this->option('skip-db') && isset($resolvedArtifacts['database'])) {
                 $psql = $this->resolvePsql();
                 if (! $psql) {
                     throw new RuntimeException('psql binary not found.');
                 }
 
-                $this->assertTargetDatabaseSafe($psql, (string) $targetDb, (bool) $this->option('allow-existing'));
+                if ($sqlAlreadyCommitted) {
+                    $tableCount = $this->countTargetDatabaseTables($psql, (string) $targetDb);
+                    if ($tableCount === 0) {
+                        throw new RuntimeException("Journal claims sql_status=committed, but target database '{$targetDb}' has 0 tables.");
+                    }
+                } else {
+                    $this->assertTargetDatabaseSafe($psql, (string) $targetDb, (bool) $this->option('allow-existing'));
+                    $this->executeSqlRestore($psql, (string) $targetDb, $resolvedArtifacts['database']);
+
+                    if ($journal !== null) {
+                        $journal['sql_status'] = 'committed';
+                        $journal['media_status'] = 'in_progress';
+                        $this->writeJournal($journalPath, $journal, $encryption, $hasKey ? (string) $encryptionKey : null);
+                    }
+                }
             }
 
-            // Phase 4: Execute SQL restore FIRST (single transaction) so DB failures leave target media untouched
-            $sqlExecuted = false;
-            if ($psql && isset($resolvedArtifacts['database'])) {
-                $this->executeSqlRestore($psql, (string) $targetDb, $resolvedArtifacts['database']);
-                $sqlExecuted = true;
-            }
-
+            // Phase 5: Commit staged media with rollback, target symlink check & atomic journal tracking
             $committedLog = [];
+            if ($journal !== null && $journal['media_status'] === 'pending') {
+                $journal['media_status'] = 'in_progress';
+                $this->writeJournal($journalPath, $journal, $encryption, $hasKey ? (string) $encryptionKey : null);
+            }
+
             try {
-                foreach ($stagedMedia as $mediaJob) {
-                    $this->commitStagedMedia($mediaJob['staged'], $mediaJob['target'], $mediaJob['files'], $committedLog);
+                foreach ($stagedMedia as $mediaKey => $mediaJob) {
+                    $this->commitStagedMedia(
+                        $mediaKey,
+                        $mediaJob['staged'],
+                        $mediaJob['target'],
+                        $mediaJob['files'],
+                        $committedLog,
+                        $journal,
+                        $journalPath,
+                        $encryption,
+                        $hasKey ? (string) $encryptionKey : null
+                    );
                 }
             } catch (\Throwable $mediaErr) {
                 $this->rollbackCommittedMedia($committedLog);
-                $sqlNote = $sqlExecuted ? ' SQL restore already committed to staging DB; re-run restore after fixing filesystem issue.' : '';
+                if ($journal !== null) {
+                    $rolledBackPaths = array_flip(array_map(fn ($e) => $e['rel'] ?? '', $committedLog));
+                    $journal['promoted_files'] = array_values(array_filter(
+                        $journal['promoted_files'],
+                        fn ($item) => ! isset($rolledBackPaths[$item['path'] ?? ''])
+                    ));
+                    $journal['media_status'] = 'rolled_back';
+                    $this->writeJournal($journalPath, $journal, $encryption, $hasKey ? (string) $encryptionKey : null);
+                }
+                $sqlNote = ($sqlAlreadyCommitted || ($journal['sql_status'] ?? '') === 'committed')
+                    ? ' SQL restore is committed to staging DB; re-run with the same bundle and --journal to resume media promotion.'
+                    : '';
                 throw new RuntimeException('Media commit failed (partial media rolled back).' . $sqlNote . ' Cause: ' . $mediaErr->getMessage(), 0, $mediaErr);
+            }
+
+            if ($journal !== null) {
+                $journal['media_status'] = 'completed';
+                $this->writeJournal($journalPath, $journal, $encryption, $hasKey ? (string) $encryptionKey : null);
             }
 
             $this->info("Restore verification succeeded for bundle: {$bundleDir}");
@@ -180,6 +250,156 @@ class SentravaxRestoreCommand extends Command
             return self::FAILURE;
         } finally {
             $this->cleanupDir($tempWorkDir);
+            $this->releaseJournalLock($journalLockFp, $journalLockPath);
+        }
+    }
+
+    /**
+     * Acquire an exclusive non-blocking lock so two restore processes cannot share one journal.
+     *
+     * @return array{0: resource, 1: string}
+     */
+    private function acquireJournalLock(string $journalPath): array
+    {
+        $parent = dirname($journalPath);
+        if (! is_dir($parent) && ! @mkdir($parent, 0755, true) && ! is_dir($parent)) {
+            throw new RuntimeException("Unable to create recovery journal directory: {$parent}");
+        }
+
+        $lockPath = $journalPath . '.lock';
+        $fp = @fopen($lockPath, 'c+');
+        if (! $fp || ! flock($fp, LOCK_EX | LOCK_NB)) {
+            if ($fp) {
+                fclose($fp);
+            }
+            throw new RuntimeException("Recovery journal is locked by another active restore process: {$journalPath}");
+        }
+
+        return [$fp, $lockPath];
+    }
+
+    private function releaseJournalLock($fp, ?string $lockPath): void
+    {
+        if (is_resource($fp)) {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        }
+        if (is_string($lockPath) && is_file($lockPath)) {
+            @unlink($lockPath);
+        }
+    }
+
+    private function loadOrInitJournal(
+        string $journalPath,
+        string $bundleId,
+        string $manifestSha256,
+        ?string $targetDb,
+        array $manifest,
+        BackupEncryptionService $encryption,
+        ?string $rawMasterKey
+    ): array {
+        if (! is_file($journalPath)) {
+            $journal = [
+                'journal_version' => '1.0',
+                'bundle_id' => $bundleId,
+                'manifest_sha256' => $manifestSha256,
+                'target_db' => $targetDb,
+                'sql_status' => $targetDb === null ? 'skipped' : 'pending',
+                'media_status' => 'pending',
+                'promoted_files' => [],
+                'updated_at' => now()->toIso8601String(),
+            ];
+            $this->writeJournal($journalPath, $journal, $encryption, $rawMasterKey);
+            return $journal;
+        }
+
+        if (is_link($journalPath)) {
+            throw new RuntimeException('Recovery journal cannot be a symbolic link.');
+        }
+
+        $size = @filesize($journalPath);
+        if ($size === false || $size > self::MAX_JOURNAL_BYTES) {
+            throw new RuntimeException('Recovery journal size is invalid or exceeds safety limit.');
+        }
+
+        $decoded = json_decode((string) file_get_contents($journalPath), true);
+        if (
+            ! is_array($decoded) ||
+            ($decoded['journal_version'] ?? null) !== '1.0' ||
+            ! is_string($decoded['bundle_id'] ?? null) || $decoded['bundle_id'] === '' ||
+            ! is_string($decoded['manifest_sha256'] ?? null) || $decoded['manifest_sha256'] === '' ||
+            ! in_array($decoded['sql_status'] ?? null, self::VALID_SQL_STATUSES, true) ||
+            ! in_array($decoded['media_status'] ?? null, self::VALID_MEDIA_STATUSES, true) ||
+            ! isset($decoded['promoted_files']) ||
+            ! is_array($decoded['promoted_files'])
+        ) {
+            throw new RuntimeException('Corrupt or incomplete recovery journal. Inspect staging target manually before clearing the journal.');
+        }
+
+        if ($rawMasterKey !== null && isset($decoded['integrity']['algorithm']) && $decoded['integrity']['algorithm'] === 'hmac-sha256') {
+            if (! $encryption->verifyJournalSignature($decoded, $rawMasterKey)) {
+                throw new RuntimeException('Recovery journal HMAC-SHA256 verification failed (wrong key or tampered journal).');
+            }
+        } elseif ($rawMasterKey !== null && ($manifest['encryption']['enabled'] ?? false)) {
+            throw new RuntimeException('Encrypted restore requires an HMAC-signed recovery journal.');
+        }
+
+        if ($decoded['bundle_id'] !== $bundleId || ! hash_equals((string) $decoded['manifest_sha256'], $manifestSha256)) {
+            throw new RuntimeException('Recovery journal belongs to a different backup bundle. Refusing mixed-bundle recovery.');
+        }
+
+        if (($decoded['target_db'] ?? null) !== $targetDb) {
+            throw new RuntimeException('Recovery journal target_db does not match current --target-db.');
+        }
+
+        // Cross-check promoted_files entries against manifest component files
+        $manifestLookup = [];
+        foreach (['public_media', 'private_media'] as $mk) {
+            foreach ((array) ($manifest['components'][$mk]['files'] ?? []) as $meta) {
+                $manifestLookup["{$mk}|{$meta['path']}"] = (string) $meta['sha256'];
+            }
+        }
+
+        foreach ($decoded['promoted_files'] as $pf) {
+            if (! is_array($pf) || empty($pf['target']) || empty($pf['path']) || empty($pf['sha256'])) {
+                throw new RuntimeException('Malformed promoted_files entry in recovery journal.');
+            }
+            $lookupKey = "{$pf['target']}|{$pf['path']}";
+            if (! isset($manifestLookup[$lookupKey]) || ! hash_equals($manifestLookup[$lookupKey], (string) $pf['sha256'])) {
+                throw new RuntimeException("Recovery journal promoted_files entry does not match manifest: {$pf['path']}");
+            }
+        }
+
+        return $decoded;
+    }
+
+    private function writeJournal(string $journalPath, array &$journal, BackupEncryptionService $encryption, ?string $rawMasterKey): void
+    {
+        $journal['updated_at'] = now()->toIso8601String();
+        unset($journal['integrity']);
+
+        if ($rawMasterKey !== null) {
+            $journal['integrity'] = [
+                'algorithm' => 'hmac-sha256',
+                'kdf' => 'hkdf-sha256',
+                'hmac' => $encryption->signJournal($journal, $rawMasterKey),
+            ];
+        }
+
+        $json = json_encode($journal, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new RuntimeException('Failed encoding recovery journal.');
+        }
+
+        $tmpPath = $journalPath . '.tmp.' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmpPath, $json, LOCK_EX) === false) {
+            @unlink($tmpPath);
+            throw new RuntimeException("Failed writing temporary recovery journal: {$tmpPath}");
+        }
+
+        if (! @rename($tmpPath, $journalPath)) {
+            @unlink($tmpPath);
+            throw new RuntimeException("Failed atomically replacing recovery journal: {$journalPath}");
         }
     }
 
@@ -195,7 +415,6 @@ class SentravaxRestoreCommand extends Command
             mkdir($stagedDir, 0755, true);
         }
 
-        // Decompress gzip stream to inspect raw 512-byte USTAR headers BEFORE any extraction
         $this->decompressGzipToTar($gzPath, $rawTarPath);
         $this->validateRawTarHeaders($rawTarPath);
 
@@ -227,6 +446,9 @@ class SentravaxRestoreCommand extends Command
             }
 
             $existingDest = rtrim($finalTargetDir, '\\/') . DIRECTORY_SEPARATOR . $rel;
+            if (is_link($existingDest)) {
+                throw new RuntimeException("Target destination is a symbolic link: {$meta['path']}");
+            }
             if (is_file($existingDest) && ! $overwriteMedia) {
                 if (! hash_equals((string) $meta['sha256'], (string) hash_file('sha256', $existingDest))) {
                     throw new RuntimeException("Target media conflict (use --overwrite-media to replace): {$meta['path']}");
@@ -269,10 +491,6 @@ class SentravaxRestoreCommand extends Command
         gzclose($gz);
     }
 
-    /**
-     * Inspect raw 512-byte USTAR TAR headers before extraction to reject symlinks, hardlinks,
-     * path traversal, absolute/drive paths, null bytes, and excessive entry counts.
-     */
     private function validateRawTarHeaders(string $tarPath): void
     {
         $fh = @fopen($tarPath, 'rb');
@@ -292,7 +510,6 @@ class SentravaxRestoreCommand extends Command
                 if (strlen($header) < 512) {
                     throw new RuntimeException('Truncated TAR header block.');
                 }
-                // Two consecutive 512-byte zero blocks indicate end of TAR archive
                 if ($header === str_repeat("\0", 512)) {
                     break;
                 }
@@ -302,7 +519,6 @@ class SentravaxRestoreCommand extends Command
                 $typeFlag = substr($header, 156, 1);
                 $prefixRaw = substr($header, 345, 155);
 
-                // Reject symlinks ('2') and hardlinks ('1') unconditionally
                 if ($typeFlag === '2' || $typeFlag === '1') {
                     throw new RuntimeException("Rejected archive containing forbidden link entry (type={$typeFlag}).");
                 }
@@ -333,7 +549,6 @@ class SentravaxRestoreCommand extends Command
                     throw new RuntimeException('Archive entry count exceeds safety limit.');
                 }
 
-                // Advance past file payload blocks (padded to 512-byte boundary)
                 $blocks = (int) ceil($size / 512);
                 if ($blocks > 0) {
                     fseek($fh, $blocks * 512, SEEK_CUR);
@@ -344,8 +559,20 @@ class SentravaxRestoreCommand extends Command
         }
     }
 
-    private function commitStagedMedia(string $stagedDir, string $finalTargetDir, array $expectedFiles, array &$committedLog): void
-    {
+    private function commitStagedMedia(
+        string $mediaKey,
+        string $stagedDir,
+        string $finalTargetDir,
+        array $expectedFiles,
+        array &$committedLog,
+        ?array &$journal,
+        ?string $journalPath,
+        BackupEncryptionService $encryption,
+        ?string $rawMasterKey
+    ): void {
+        if (is_link($finalTargetDir)) {
+            throw new RuntimeException("Target media directory cannot be a symbolic link: {$finalTargetDir}");
+        }
         if (is_file($finalTargetDir)) {
             throw new RuntimeException("Target media path is a regular file, not a directory: {$finalTargetDir}");
         }
@@ -356,6 +583,12 @@ class SentravaxRestoreCommand extends Command
             throw new RuntimeException("Target media directory is not writable: {$finalTargetDir}");
         }
 
+        $targetRootReal = realpath($finalTargetDir);
+        if (! $targetRootReal) {
+            throw new RuntimeException("Unable to resolve target media directory: {$finalTargetDir}");
+        }
+        $normalizedRoot = rtrim($targetRootReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
         foreach ($expectedFiles as $idx => $meta) {
             if (app()->runningUnitTests() && self::$duringMediaCommitHook !== null) {
                 (self::$duringMediaCommitHook)($idx, $meta['path'], $finalTargetDir);
@@ -365,8 +598,23 @@ class SentravaxRestoreCommand extends Command
             $src = $stagedDir . DIRECTORY_SEPARATOR . $rel;
             $dst = rtrim($finalTargetDir, '\\/') . DIRECTORY_SEPARATOR . $rel;
             $dstParent = dirname($dst);
+
+            $this->assertNoSymlinksInRelativePath($finalTargetDir, $rel);
             if (! is_dir($dstParent) && ! @mkdir($dstParent, 0755, true) && ! is_dir($dstParent)) {
                 throw new RuntimeException("Unable to create subdirectory for restored media: {$meta['path']}");
+            }
+
+            $parentReal = realpath($dstParent);
+            if (! $parentReal || ($parentReal !== $targetRootReal && ! str_starts_with($parentReal . DIRECTORY_SEPARATOR, $normalizedRoot))) {
+                throw new RuntimeException("Target path escapes restore directory: {$meta['path']}");
+            }
+            if (is_link($dst)) {
+                throw new RuntimeException("Target file path is a symbolic link: {$meta['path']}");
+            }
+
+            if (is_file($dst) && hash_equals((string) $meta['sha256'], (string) hash_file('sha256', $dst))) {
+                $this->recordPromotedFile($journal, $journalPath, $mediaKey, (string) $meta['path'], (string) $meta['sha256'], $encryption, $rawMasterKey);
+                continue;
             }
 
             $backupBytes = is_file($dst) ? @file_get_contents($dst) : null;
@@ -374,11 +622,53 @@ class SentravaxRestoreCommand extends Command
                 throw new RuntimeException("Failed committing restored media file: {$meta['path']}");
             }
             $committedLog[] = [
+                'rel' => (string) $meta['path'],
                 'dst' => $dst,
                 'had_previous' => $backupBytes !== null && $backupBytes !== false,
                 'previous_bytes' => $backupBytes,
             ];
+            $this->recordPromotedFile($journal, $journalPath, $mediaKey, (string) $meta['path'], (string) $meta['sha256'], $encryption, $rawMasterKey);
         }
+    }
+
+    private function assertNoSymlinksInRelativePath(string $rootDir, string $relPath): void
+    {
+        $parts = array_filter(explode(DIRECTORY_SEPARATOR, $relPath), fn ($p) => $p !== '');
+        $current = rtrim($rootDir, '\\/');
+        foreach ($parts as $part) {
+            if ($part === '.' || $part === '..') {
+                throw new RuntimeException("Unsafe path segment in restore path: {$relPath}");
+            }
+            $current .= DIRECTORY_SEPARATOR . $part;
+            if (is_link($current)) {
+                throw new RuntimeException("Symbolic link encountered inside target restore path: {$relPath}");
+            }
+        }
+    }
+
+    private function recordPromotedFile(
+        ?array &$journal,
+        ?string $journalPath,
+        string $mediaKey,
+        string $path,
+        string $sha256,
+        BackupEncryptionService $encryption,
+        ?string $rawMasterKey
+    ): void {
+        if ($journal === null || $journalPath === null) {
+            return;
+        }
+        foreach ($journal['promoted_files'] as $existing) {
+            if (($existing['target'] ?? '') === $mediaKey && ($existing['path'] ?? '') === $path) {
+                return;
+            }
+        }
+        $journal['promoted_files'][] = [
+            'target' => $mediaKey,
+            'path' => $path,
+            'sha256' => $sha256,
+        ];
+        $this->writeJournal($journalPath, $journal, $encryption, $rawMasterKey);
     }
 
     private function rollbackCommittedMedia(array $committedLog): void
@@ -392,7 +682,7 @@ class SentravaxRestoreCommand extends Command
         }
     }
 
-    private function assertTargetDatabaseSafe(string $psql, string $targetDb, bool $allowExisting): void
+    private function countTargetDatabaseTables(string $psql, string $targetDb): int
     {
         $dbHost = config('database.connections.pgsql.host', '127.0.0.1');
         $dbPort = config('database.connections.pgsql.port', '5432');
@@ -415,7 +705,12 @@ class SentravaxRestoreCommand extends Command
             throw new RuntimeException("Target database '{$targetDb}' is unreachable or does not exist.");
         }
 
-        $tableCount = (int) trim((string) ($output[0] ?? '0'));
+        return (int) trim((string) ($output[0] ?? '0'));
+    }
+
+    private function assertTargetDatabaseSafe(string $psql, string $targetDb, bool $allowExisting): void
+    {
+        $tableCount = $this->countTargetDatabaseTables($psql, $targetDb);
         if ($tableCount > 0 && ! $allowExisting) {
             throw new RuntimeException("Target database '{$targetDb}' already contains {$tableCount} table(s). Pass --allow-existing to permit restore.");
         }

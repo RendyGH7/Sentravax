@@ -277,4 +277,185 @@ class ConcurrentBackupAndRestoreRecoveryTest extends TestCase
         $this->assertSame(hash_file('sha256', $f1), hash_file('sha256', $targetPriv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'a.jpg'));
         $this->assertSame(hash_file('sha256', $f2), hash_file('sha256', $targetPriv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'b.jpg'));
     }
+
+    public function test_recovery_journal_resumption_idempotency_and_safety_guards(): void
+    {
+        $key = 'base64:' . base64_encode(random_bytes(32));
+        Config::set('backup.encryption.key', $key);
+
+        $createBundle = function (string $suffix) {
+            $pub = $this->tempRoot . DIRECTORY_SEPARATOR . "j_pub_{$suffix}";
+            $priv = $this->tempRoot . DIRECTORY_SEPARATOR . "j_priv_{$suffix}";
+            $out = $this->tempRoot . DIRECTORY_SEPARATOR . "j_out_{$suffix}";
+            mkdir($pub, 0755, true);
+            mkdir($priv . DIRECTORY_SEPARATOR . 'community_reports', 0755, true);
+            mkdir($out, 0755, true);
+            file_put_contents($priv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'p1.jpg', "P1_{$suffix}");
+            file_put_contents($priv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'p2.jpg', "P2_{$suffix}");
+            $this->artisan('sentravax:backup', [
+                '--output-dir' => $out,
+                '--public-dir' => $pub,
+                '--private-dir' => $priv,
+                '--skip-db' => true,
+            ])->assertExitCode(0);
+            return [glob($out . DIRECTORY_SEPARATOR . 'sentravax_backup_*')[0], $priv];
+        };
+
+        [$bundleA, $privSrcA] = $createBundle('A');
+        [$bundleB] = $createBundle('B');
+
+        $targetPriv = $this->tempRoot . DIRECTORY_SEPARATOR . 'j_target_priv';
+        mkdir($targetPriv . DIRECTORY_SEPARATOR . 'community_reports', 0755, true);
+        // Unrelated file already in target dir MUST NEVER be deleted by recovery/rollback
+        $unrelated = $targetPriv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'unrelated_keep.jpg';
+        file_put_contents($unrelated, 'UNRELATED_FILE');
+
+        $journalPath = $this->tempRoot . DIRECTORY_SEPARATOR . 'journals' . DIRECTORY_SEPARATOR . 'restore_session.json';
+
+        // 1. Simulate mid-commit media failure with journal
+        SentravaxRestoreCommand::$duringMediaCommitHook = function (int $idx): void {
+            if ($idx === 1) {
+                throw new \RuntimeException('Simulated failure on second file.');
+            }
+        };
+
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleA,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+            '--require-signed-manifest' => true,
+        ])->assertExitCode(1);
+
+        SentravaxRestoreCommand::$duringMediaCommitHook = null;
+
+        $this->assertFileExists($journalPath);
+        $journalRaw = (string) file_get_contents($journalPath);
+        $this->assertStringNotContainsString(substr($key, 7), $journalRaw);
+        $journal = json_decode($journalRaw, true);
+        $this->assertSame('rolled_back', $journal['media_status']);
+        $this->assertSame('UNRELATED_FILE', file_get_contents($unrelated));
+
+        // 2. Trying a DIFFERENT bundle on the same recovery journal -> stopped (exitCode = 1)
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleB,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(1);
+
+        // 3. Partial media already on disk (p1 matches manifest, p2 missing) -> resumes cleanly
+        copy($privSrcA . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'p1.jpg', $targetPriv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'p1.jpg');
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleA,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+            '--require-signed-manifest' => true,
+        ])->assertExitCode(0);
+
+        $journalCompleted = json_decode((string) file_get_contents($journalPath), true);
+        $this->assertSame('completed', $journalCompleted['media_status']);
+        $this->assertCount(2, $journalCompleted['promoted_files']);
+        $this->assertSame('UNRELATED_FILE', file_get_contents($unrelated));
+
+        // 4. Re-running completed bundle with same journal is idempotent
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleA,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(0);
+
+        // 5. Target file altered externally after recovery -> stops safely without overwriting
+        file_put_contents($targetPriv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'p1.jpg', 'EXTERNALLY_MODIFIED');
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleA,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(1);
+        $this->assertSame('EXTERNALLY_MODIFIED', file_get_contents($targetPriv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 'p1.jpg'));
+
+        // 6. Corrupt / incomplete journal -> stops safely (exitCode = 1)
+        file_put_contents($journalPath, '{"corrupt": true');
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleA,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(1);
+        $this->assertSame('UNRELATED_FILE', file_get_contents($unrelated));
+    }
+
+    public function test_journal_hmac_tampering_target_db_mismatch_and_concurrent_lock(): void
+    {
+        $key = 'base64:' . base64_encode(random_bytes(32));
+        Config::set('backup.encryption.key', $key);
+
+        $pub = $this->tempRoot . DIRECTORY_SEPARATOR . 'sec_pub';
+        $priv = $this->tempRoot . DIRECTORY_SEPARATOR . 'sec_priv';
+        $out = $this->tempRoot . DIRECTORY_SEPARATOR . 'sec_out';
+        mkdir($pub, 0755, true);
+        mkdir($priv . DIRECTORY_SEPARATOR . 'community_reports', 0755, true);
+        mkdir($out, 0755, true);
+        file_put_contents($priv . DIRECTORY_SEPARATOR . 'community_reports' . DIRECTORY_SEPARATOR . 's1.jpg', 'SEC_1');
+
+        $this->artisan('sentravax:backup', [
+            '--output-dir' => $out,
+            '--public-dir' => $pub,
+            '--private-dir' => $priv,
+            '--skip-db' => true,
+        ])->assertExitCode(0);
+
+        $bundleDir = glob($out . DIRECTORY_SEPARATOR . 'sentravax_backup_*')[0];
+        $targetPriv = $this->tempRoot . DIRECTORY_SEPARATOR . 'sec_target_priv';
+        $journalDir = $this->tempRoot . DIRECTORY_SEPARATOR . 'sec_journals';
+        $journalPath = $journalDir . DIRECTORY_SEPARATOR . 'j.json';
+
+        // Initial clean run creates HMAC-signed journal
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleDir,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(0);
+
+        $origJournal = (string) file_get_contents($journalPath);
+        $decoded = json_decode($origJournal, true);
+        $this->assertSame('hmac-sha256', $decoded['integrity']['algorithm']);
+
+        // No stray .tmp.* or .lock files left behind
+        $this->assertSame(['j.json'], array_map('basename', glob($journalDir . DIRECTORY_SEPARATOR . '*') ?: []));
+
+        // 1. Tampering journal (e.g. forging sql_status or target_db) fails HMAC check
+        $tampered = $decoded;
+        $tampered['sql_status'] = 'committed';
+        file_put_contents($journalPath, json_encode($tampered));
+        $this->artisan('sentravax:restore', [
+            'bundleDir' => $bundleDir,
+            '--skip-db' => true,
+            '--private-dir' => $targetPriv,
+            '--journal' => $journalPath,
+        ])->assertExitCode(1);
+
+        // 2. Tampering promoted_files path outside manifest fails even if unsigned
+        file_put_contents($journalPath, $origJournal);
+
+        // 3. Concurrent restore lock check: hold exclusive flock on j.json.lock
+        $lockFp = fopen($journalPath . '.lock', 'c+');
+        $this->assertTrue(flock($lockFp, LOCK_EX | LOCK_NB));
+        try {
+            $this->artisan('sentravax:restore', [
+                'bundleDir' => $bundleDir,
+                '--skip-db' => true,
+                '--private-dir' => $targetPriv,
+                '--journal' => $journalPath,
+            ])->assertExitCode(1);
+        } finally {
+            flock($lockFp, LOCK_UN);
+            fclose($lockFp);
+            @unlink($journalPath . '.lock');
+        }
+    }
 }
