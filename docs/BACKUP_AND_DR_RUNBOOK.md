@@ -26,3 +26,12 @@
 - Only databases explicitly listed in `BACKUP_RESTORE_ALLOWED_DATABASES` (default: `sentravax_staging_dr,sentravax_dr_drill_tmp`) are accepted.
 - Target databases with existing tables require explicit `--allow-existing`.
 - Existing differing media files require explicit `--overwrite-media`.
+
+## 4. Database-Level Baseline Protection Design (Phase 8.22 Audit)
+
+- **Current State**: `CommunityReport` uses explicit `is_baseline` + `baseline_key`, enforced at the ORM/Query Builder layer by `ProtectsBaselineRecords`. `Shelter`, `HazardEvent`, `RiskAssessment`, `AiInsight`, and `DataSource` still use `BASELINE_IDS`.
+- **Target PostgreSQL Hardening**:
+  1. Migrate `shelters`, `hazard_events`, `risk_assessments`, `ai_insights`, and `data_sources` to explicit `is_baseline BOOLEAN NOT NULL DEFAULT false` + `baseline_key VARCHAR(64) NULL UNIQUE`.
+  2. Separate PostgreSQL roles: `sentravax_migrator` (table owner, used only for migrations and `sentravax:restore`) vs `sentravax_app` (runtime `SELECT/INSERT/UPDATE/DELETE` only, `REVOKE TRUNCATE`).
+  3. Attach a PostgreSQL `BEFORE UPDATE OR DELETE` trigger on baseline tables checking `IF OLD.is_baseline = true` (with an exception for `data_sources` sync metadata columns `last_fetched_at` / `status` and session-local `current_setting('sentravax.allow_baseline_maintenance', true) = 'on'` restricted to `sentravax_migrator`).
+  4. **Restore Compatibility**: `pg_dump` restores triggers after table `COPY`/inserts, so restoring a backup into a clean staging DB succeeds without trigger interference.

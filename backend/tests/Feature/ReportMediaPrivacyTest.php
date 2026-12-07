@@ -27,10 +27,10 @@ class ReportMediaPrivacyTest extends TestCase
     {
         parent::setUp();
 
-        $this->owner = User::factory()->create(['role' => 'user']);
-        $this->otherUser = User::factory()->create(['role' => 'user']);
-        $this->admin = User::factory()->create(['role' => 'admin']);
-        $this->intelligence = User::factory()->create(['role' => 'intelligence']);
+        $this->owner = User::factory()->create(['email' => 'owner_' . bin2hex(random_bytes(4)) . '@sentravax.test', 'role' => 'user']);
+        $this->otherUser = User::factory()->create(['email' => 'other_' . bin2hex(random_bytes(4)) . '@sentravax.test', 'role' => 'user']);
+        $this->admin = User::factory()->create(['email' => 'admin_' . bin2hex(random_bytes(4)) . '@sentravax.test', 'role' => 'admin']);
+        $this->intelligence = User::factory()->create(['email' => 'intel_' . bin2hex(random_bytes(4)) . '@sentravax.test', 'role' => 'intelligence']);
 
         $this->hazardType = HazardType::first() ?? HazardType::create([
             'slug' => 'banjir-test',

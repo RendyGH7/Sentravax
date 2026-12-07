@@ -71,6 +71,9 @@ class AuthApiTest extends TestCase
      */
     public function test_login_with_valid_credentials_returns_token_and_user(): void
     {
+        $admin = User::where('email', 'admin@sentravax.go.id')->firstOrFail();
+        $tokensBefore = $admin->tokens()->count();
+
         $response = $this->postJson('/api/v1/auth/login', [
             'email' => 'admin@sentravax.go.id',
             'password' => 'Sentravax2026!',
@@ -84,11 +87,12 @@ class AuthApiTest extends TestCase
                         'email' => 'admin@sentravax.go.id',
                         'role' => User::ROLE_ADMIN,
                     ],
-                    'token_type' => 'Bearer',
+                    'auth_mode' => 'session',
                 ],
-            ]);
+            ])
+            ->assertJsonMissingPath('data.token');
 
-        $this->assertNotEmpty($response->json('data.token'));
+        $this->assertSame($tokensBefore, $admin->tokens()->count());
     }
 
     /**
@@ -116,12 +120,17 @@ class AuthApiTest extends TestCase
                             'email' => $uniqueEmail,
                             'role' => User::ROLE_USER,
                         ],
+                        'auth_mode' => 'session',
+                        'email_verification_required' => true,
                     ],
-                ]);
+                ])
+                ->assertJsonMissingPath('data.token');
 
             $user = User::where('email', $uniqueEmail)->first();
             $this->assertNotNull($user);
             $this->assertEquals(User::ROLE_USER, $user->role);
+            $this->assertNull($user->email_verified_at);
+            $this->assertSame(0, $user->tokens()->count());
         } finally {
             // Guaranteed self-cleaning test: delete created test user and tokens even if assertion fails
             $createdUser = User::where('email', $uniqueEmail)->first();
@@ -150,11 +159,10 @@ class AuthApiTest extends TestCase
                         'email' => 'intelligence@sentravax.go.id',
                         'role' => User::ROLE_INTELLIGENCE,
                     ],
-                    'token_type' => 'Bearer',
+                    'auth_mode' => 'session',
                 ],
-            ]);
-
-        $this->assertNotEmpty($response->json('data.token'));
+            ])
+            ->assertJsonMissingPath('data.token');
     }
 
     /**
@@ -175,11 +183,10 @@ class AuthApiTest extends TestCase
                         'email' => 'user@sentravax.id',
                         'role' => User::ROLE_USER,
                     ],
-                    'token_type' => 'Bearer',
+                    'auth_mode' => 'session',
                 ],
-            ]);
-
-        $this->assertNotEmpty($response->json('data.token'));
+            ])
+            ->assertJsonMissingPath('data.token');
     }
 
     /**

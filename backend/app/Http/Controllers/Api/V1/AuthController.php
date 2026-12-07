@@ -40,13 +40,10 @@ class AuthController extends Controller
         /** @var User $user */
         $user = Auth::guard('web')->user();
 
-        // Regenerate session for SPA cookie-based protection
+        // Regenerate session for SPA cookie-based protection (no PAT issued for browser SPA login)
         if ($request->hasSession()) {
             $request->session()->regenerate();
         }
-
-        // Issue Sanctum Personal Access Token as hybrid / fallback support
-        $token = $user->createToken('sentravax_token', ['*'], now()->addDays(7))->plainTextToken;
 
         return response()->json([
             'success' => true,
@@ -60,8 +57,7 @@ class AuthController extends Controller
                     'email_verified_at' => $user->email_verified_at,
                     'created_at' => $user->created_at,
                 ],
-                'token' => $token,
-                'token_type' => 'Bearer',
+                'auth_mode' => 'session',
             ],
         ]);
     }
@@ -79,14 +75,19 @@ class AuthController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
         ]);
 
-        // STRICT SECURITY: Public registration is ALWAYS forced to 'user' role
+        // STRICT SECURITY: Public registration is ALWAYS forced to 'user' role and unverified email
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => User::ROLE_USER,
-            'email_verified_at' => now(),
         ]);
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Email verification notification dispatch failed: ' . $e->getMessage());
+        }
 
         Auth::guard('web')->login($user);
 
@@ -94,21 +95,20 @@ class AuthController extends Controller
             $request->session()->regenerate();
         }
 
-        $token = $user->createToken('sentravax_token', ['*'], now()->addDays(7))->plainTextToken;
-
         return response()->json([
             'success' => true,
-            'message' => 'Registrasi akun warga berhasil.',
+            'message' => 'Registrasi akun warga berhasil. Silakan verifikasi email Anda untuk mengaktifkan sinkronisasi penuh.',
             'data' => [
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->role,
+                    'email_verified_at' => $user->email_verified_at,
                     'created_at' => $user->created_at,
                 ],
-                'token' => $token,
-                'token_type' => 'Bearer',
+                'auth_mode' => 'session',
+                'email_verification_required' => true,
             ],
         ], Response::HTTP_CREATED);
     }

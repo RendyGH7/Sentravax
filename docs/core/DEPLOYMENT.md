@@ -8,8 +8,8 @@ This guide covers server preparation, domain/TLS setup, build, Nginx reverse pro
 
 - **Operating System**: Ubuntu 22.04 / 24.04 LTS (recommended for production hosting).
 - **Web Server**: Nginx 1.24+ with HTTP/2 & TLS 1.2/1.3.
-- **PHP**: 8.2 or 8.3 (with PHP-FPM) and extensions: `pdo`, `pdo_pgsql`, `mbstring`, `openssl`, `bcmath`, `curl`, `json`, `gd`, `exif`, `intl`.
-- **Database**: PostgreSQL 16, 17, or 18 with **PostGIS 3.x** spatial extension.
+- **PHP**: **8.4+** (with `php8.4-fpm`; required by locked Symfony 8.1 dependencies) and extensions: `pdo`, `pdo_pgsql`, `pgsql`, `mbstring`, `openssl`, `bcmath`, `curl`, `json`, `gd`, `exif`, `fileinfo`, `zlib`, `intl`.
+- **Database**: **PostgreSQL 18** with **PostGIS 3.7** spatial extension.
 - **Frontend Build**: Node.js 20 LTS / 22 LTS + npm (build-time only).
 - **Process Manager**: Supervisor (`supervisord`) + system `cron`.
 
@@ -185,11 +185,13 @@ tar -xzf /path/to/sentravax_backup_YYYY_MM_DD_His/public_uploads.tar.gz -C /var/
 ## 9. Monitoring, Logs, Restart & Troubleshooting
 
 - **Health Endpoint**: `curl -s https://sentravax.example.id/api/v1/health` (checks DB, PostGIS, storage writability, queue, latest sync).
-- **Application Logs**: `backend/storage/logs/laravel.log` (configure `LOG_CHANNEL=daily` and `LOG_DAILY_DAYS=14` in `.env` for log rotation).
+- **Application Logs**: `backend/storage/logs/laravel.log` (`LOG_STACK=daily` and `LOG_DAILY_DAYS=14` in `.env` for 14-day rotation).
+- **Email Verification (Production SMTP)**: Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` in server `.env` (never commit SMTP secrets) so newly registered users receive verification links for `/preparedness/checklist/sync`.
+- **Encrypted Backups & Private Media**: Set `BACKUP_ENCRYPTION_KEY` (`base64:<32-bytes>`) in `/etc/sentravax/backend.env` (`0600`, `www-data`), keep `storage/app/private` (`0750`) and `storage/app/backups` (`0750`) non-public, and never expose `/storage/community_reports/*` via Nginx.
 - **Worker Logs**: `/var/log/sentravax/worker.log`.
 - **Service Restart**:
   ```bash
-  sudo systemctl reload php8.3-fpm nginx
+  sudo systemctl reload php8.4-fpm nginx
   cd /var/www/sentravax/backend && php artisan queue:restart
   ```
 - **Common Troubleshooting**:

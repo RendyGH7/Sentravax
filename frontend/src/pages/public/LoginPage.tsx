@@ -70,7 +70,7 @@ export const LoginPage: React.FC = () => {
   const handleSelectDevAccount = (accEmail: string) => {
     if (!isDemoPresetsEnabled) return;
     setEmail(accEmail);
-    setPassword(import.meta.env.VITE_DEMO_PASSWORD || 'Sentravax2026!');
+    setPassword(import.meta.env.VITE_DEMO_PASSWORD || '');
     setErrorMessage(null);
   };
 
