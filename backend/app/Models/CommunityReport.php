@@ -38,6 +38,9 @@ class CommunityReport extends Model
             if (empty($report->tracking_code)) {
                 $report->tracking_code = static::generateTrackingCode();
             }
+            if ($report->getAttribute('is_baseline') === null) {
+                $report->setAttribute('is_baseline', false);
+            }
         });
     }
 
@@ -62,12 +65,13 @@ class CommunityReport extends Model
         return [
             'media' => 'array',
             'verified_at' => 'datetime',
+            'is_baseline' => 'boolean',
         ];
     }
 
     use ProtectsBaselineRecords;
 
-    public const BASELINE_IDS = [1, 9];
+    public const BASELINE_COLUMN = 'is_baseline';
 
     public function verifications(): \Illuminate\Database\Eloquent\Relations\HasMany
     {

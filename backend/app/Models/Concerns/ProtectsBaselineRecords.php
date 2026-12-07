@@ -36,6 +36,10 @@ trait ProtectsBaselineRecords
      */
     public function isBaselineRecord(): bool
     {
+        if (defined(static::class . '::BASELINE_COLUMN')) {
+            return (bool) $this->getAttribute(static::BASELINE_COLUMN);
+        }
+
         $baselineIds = defined(static::class . '::BASELINE_IDS') ? static::BASELINE_IDS : [];
         if (!empty($baselineIds) && in_array($this->getKey(), $baselineIds, true)) {
             return true;
@@ -113,6 +117,20 @@ trait ProtectsBaselineRecords
 
             public function truncate()
             {
+                if (defined(get_class($this->model) . '::BASELINE_COLUMN')) {
+                    $col = $this->model::BASELINE_COLUMN;
+                    if ($this->model->newQueryWithoutScopes()->where($col, true)->exists()) {
+                        throw new RuntimeException(
+                            sprintf(
+                                "Operasi query builder ditolak: Percobaan truncate menargetkan tabel record baseline %s.",
+                                class_basename($this->model)
+                            )
+                        );
+                    }
+
+                    return parent::truncate();
+                }
+
                 $baselineIds = defined(get_class($this->model) . '::BASELINE_IDS')
                     ? $this->model::BASELINE_IDS
                     : [];
@@ -131,6 +149,47 @@ trait ProtectsBaselineRecords
 
             public function upsert(array $values, $uniqueBy, $update = null)
             {
+                if (defined(get_class($this->model) . '::BASELINE_COLUMN') && class_basename($this->model) !== 'DataSource') {
+                    $col = $this->model::BASELINE_COLUMN;
+                    $uniqueCols = is_array($uniqueBy) ? $uniqueBy : [$uniqueBy];
+
+                    foreach ($values as $row) {
+                        if (! is_array($row)) {
+                            continue;
+                        }
+                        if (! empty($row[$col])) {
+                            throw new RuntimeException(
+                                sprintf(
+                                    "Operasi query builder ditolak: Percobaan upsert menargetkan record baseline %s.",
+                                    class_basename($this->model)
+                                )
+                            );
+                        }
+
+                        // Check if any unique conflict key in this row collides with an existing baseline row
+                        $matchQuery = $this->model->newQueryWithoutScopes()->where($col, true);
+                        $hasAllUniqueCols = true;
+                        foreach ($uniqueCols as $uCol) {
+                            if (! array_key_exists($uCol, $row) || $row[$uCol] === null) {
+                                $hasAllUniqueCols = false;
+                                break;
+                            }
+                            $matchQuery->where($uCol, $row[$uCol]);
+                        }
+
+                        if ($hasAllUniqueCols && $matchQuery->exists()) {
+                            throw new RuntimeException(
+                                sprintf(
+                                    "Operasi query builder ditolak: Konflik unique key upsert menargetkan record baseline %s.",
+                                    class_basename($this->model)
+                                )
+                            );
+                        }
+                    }
+
+                    return parent::upsert($values, $uniqueBy, $update);
+                }
+
                 $baselineIds = defined(get_class($this->model) . '::BASELINE_IDS')
                     ? $this->model::BASELINE_IDS
                     : [];
@@ -155,6 +214,20 @@ trait ProtectsBaselineRecords
 
             protected function guardAgainstBaselineAction(string $action): void
             {
+                if (defined(get_class($this->model) . '::BASELINE_COLUMN')) {
+                    $col = $this->model::BASELINE_COLUMN;
+                    if ((clone $this)->where($col, true)->exists()) {
+                        throw new RuntimeException(
+                            sprintf(
+                                "Operasi query builder ditolak: Percobaan %s menargetkan record baseline %s (dilindungi dari operasi massal).",
+                                $action,
+                                class_basename($this->model)
+                            )
+                        );
+                    }
+                    return;
+                }
+
                 $baselineIds = defined(get_class($this->model) . '::BASELINE_IDS')
                     ? $this->model::BASELINE_IDS
                     : [];

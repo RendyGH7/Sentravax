@@ -324,10 +324,9 @@ class ReportMediaPrivacyTest extends TestCase
         Storage::fake('public');
 
         // Ensure baseline record #1 exists in this isolated transaction (or use existing #1)
-        $baseline1 = CommunityReport::find(1);
+        $baseline1 = CommunityReport::where('baseline_key', 'svx-baseline-report-1')->first();
         if (! $baseline1) {
-            DB::table('community_reports')->insert([
-                'id' => 1,
+            $newId = DB::table('community_reports')->insertGetId([
                 'tracking_code' => CommunityReport::generateTrackingCode(),
                 'user_id' => $this->owner->id,
                 'hazard_type_id' => $this->hazardType->id,
@@ -337,11 +336,13 @@ class ReportMediaPrivacyTest extends TestCase
                 'photo_path' => null,
                 'status' => 'verified',
                 'cluster_id' => 'cluster_baseline_fixed',
+                'is_baseline' => true,
+                'baseline_key' => 'svx-baseline-report-1',
                 'location' => DB::raw("ST_SetSRID(ST_MakePoint(106.8456, -6.2088), 4326)"),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $baseline1 = CommunityReport::findOrFail(1);
+            $baseline1 = CommunityReport::findOrFail($newId);
         }
 
         $origClusterId = $baseline1->cluster_id;

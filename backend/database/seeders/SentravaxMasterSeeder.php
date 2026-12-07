@@ -1058,13 +1058,14 @@ class SentravaxMasterSeeder extends Seeder
         $admin = User::where('role', User::ROLE_ADMIN)->first();
         $hazardFlood = HazardType::where('slug', 'flood')->first() ?? HazardType::first();
         $regionCentral = Region::where('code', 'ID-JK-PST')->first() ?? Region::first();
-        $regionNorth = Region::where('code', 'ID-JK-UTR')->first() ?? Region::find(2);
+        $regionNorth = Region::where('code', 'ID-JK-UTR')->first() ?? Region::find(2) ?? $regionCentral;
 
         if ($citizen && $admin && $hazardFlood) {
-            // Baseline Report 1: Verified
-            if (!DB::table('community_reports')->where('id', 1)->exists()) {
-                DB::table('community_reports')->insert([
-                    'id' => 1,
+            // Baseline Report 1: Verified (identified explicitly by baseline_key, never overwriting existing citizen reports)
+            $hasBaseline1 = DB::table('community_reports')->where('baseline_key', 'svx-baseline-report-1')->exists();
+            if (! $hasBaseline1) {
+                $row1 = [
+                    'tracking_code' => \App\Models\CommunityReport::generateTrackingCode(),
                     'user_id' => $citizen->id,
                     'hazard_type_id' => $hazardFlood->id,
                     'region_id' => $regionCentral?->id ?? 1,
@@ -1080,16 +1081,23 @@ class SentravaxMasterSeeder extends Seeder
                     'location' => DB::raw("'0101000020E6100000D95F764F1EB65A40849ECDAACFD518C0'::geometry"),
                     'photo_path' => null,
                     'cluster_id' => null,
-                ]);
+                    'is_baseline' => true,
+                    'baseline_key' => 'svx-baseline-report-1',
+                ];
+                if (! DB::table('community_reports')->where('id', 1)->exists()) {
+                    $row1['id'] = 1;
+                }
+                DB::table('community_reports')->insert($row1);
             }
 
             // Baseline Report 9: Pending
-            if (!DB::table('community_reports')->where('id', 9)->exists()) {
-                DB::table('community_reports')->insert([
-                    'id' => 9,
+            $hasBaseline9 = DB::table('community_reports')->where('baseline_key', 'svx-baseline-report-9')->exists();
+            if (! $hasBaseline9) {
+                $row9 = [
+                    'tracking_code' => \App\Models\CommunityReport::generateTrackingCode(),
                     'user_id' => $citizen->id,
                     'hazard_type_id' => $hazardFlood->id,
-                    'region_id' => $regionNorth?->id ?? 2,
+                    'region_id' => $regionNorth?->id ?? $regionCentral?->id ?? 1,
                     'title' => 'Banjir Genangan 40cm Menutupi Akses Jalan',
                     'description' => 'Air meluap cepat dari drainase utama akibat curah hujan lebat.',
                     'media' => null,
@@ -1102,7 +1110,13 @@ class SentravaxMasterSeeder extends Seeder
                     'location' => DB::raw("'0101000020E610000060764F1E16B65A40EBE2361AC0DB18C0'::geometry"),
                     'photo_path' => null,
                     'cluster_id' => 'cluster_dpeRuDEXZE',
-                ]);
+                    'is_baseline' => true,
+                    'baseline_key' => 'svx-baseline-report-9',
+                ];
+                if (! DB::table('community_reports')->where('id', 9)->exists()) {
+                    $row9['id'] = 9;
+                }
+                DB::table('community_reports')->insert($row9);
             }
 
             // Ensure Report Verification 1

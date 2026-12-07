@@ -71,7 +71,7 @@ class CommunityReportAndExternalDataIntegrationTest extends TestCase
             if (isset($report) && $report?->photo_path) {
                 Storage::disk('local')->delete($report->photo_path);
             }
-            if ($reportId && !in_array($reportId, CommunityReport::BASELINE_IDS, true)) {
+            if ($reportId && ! CommunityReport::find($reportId)?->isBaselineRecord()) {
                 DB::table('community_reports')->where('id', $reportId)->delete();
             }
         }
@@ -162,7 +162,7 @@ class CommunityReportAndExternalDataIntegrationTest extends TestCase
             $this->assertNotNull($firstItem);
             $this->assertNotEmpty($firstItem['photo_url']);
         } finally {
-            if ($reportId && !in_array($reportId, CommunityReport::BASELINE_IDS, true)) {
+            if ($reportId && ! CommunityReport::find($reportId)?->isBaselineRecord()) {
                 DB::table('community_reports')->where('id', $reportId)->delete();
             }
         }
