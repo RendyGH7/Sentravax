@@ -118,6 +118,15 @@ trait ProtectsBaselineRecords
 
             public function update(array $values)
             {
+                if (array_key_exists('is_baseline', $values) || array_key_exists('baseline_key', $values)) {
+                    throw new RuntimeException(
+                        sprintf(
+                            "Operasi query builder ditolak: Kolom identitas baseline %s tidak dapat dimodifikasi via mass update.",
+                            class_basename($this->model)
+                        )
+                    );
+                }
+
                 // DataSource sync updates (e.g. last_fetched_at, status) are allowed
                 if (class_basename($this->model) !== 'DataSource') {
                     $this->guardAgainstBaselineAction('pembaruan massal (mass update)');
@@ -167,7 +176,7 @@ trait ProtectsBaselineRecords
                         if (! is_array($row)) {
                             continue;
                         }
-                        if (! empty($row[$col])) {
+                        if (! empty($row[$col]) || ! empty($row['baseline_key'])) {
                             throw new RuntimeException(
                                 sprintf(
                                     "Operasi query builder ditolak: Percobaan upsert menargetkan record baseline %s.",

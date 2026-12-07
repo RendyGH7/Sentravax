@@ -286,4 +286,223 @@ SQL);
             DB::statement('DROP ROLE IF EXISTS sentravax_app_test_ro');
         }
     }
+
+    public function test_non_owner_application_role_cannot_forge_baseline_via_insert_or_update_across_all_six_tables(): void
+    {
+        $this->seed(SentravaxMasterSeeder::class);
+
+        $regionId = DB::table('regions')->value('id');
+        $hazardTypeId = DB::table('hazard_types')->value('id');
+        $dataSourceId = DB::table('data_sources')->where('is_baseline', true)->value('id');
+        $userId = DB::table('users')->value('id');
+
+        DB::statement(<<<'SQL'
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sentravax_app_forge_test') THEN
+        CREATE ROLE sentravax_app_forge_test NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+    END IF;
+END
+$$;
+SQL);
+        DB::statement('GRANT USAGE ON SCHEMA public TO sentravax_app_forge_test');
+        DB::statement('GRANT SELECT, INSERT, UPDATE, DELETE ON community_reports, data_sources, shelters, hazard_events, risk_assessments, ai_insights TO sentravax_app_forge_test');
+        DB::statement('GRANT USAGE, SELECT ON SEQUENCE community_reports_id_seq, data_sources_id_seq, shelters_id_seq, hazard_events_id_seq, risk_assessments_id_seq, ai_insights_id_seq TO sentravax_app_forge_test');
+        DB::statement('REVOKE TRUNCATE ON community_reports, data_sources, shelters, hazard_events, risk_assessments, ai_insights FROM sentravax_app_forge_test');
+
+        $tablePayloads = [
+            'community_reports' => fn (bool $isBaseline, ?string $baselineKey) => [
+                'tracking_code' => 'SVX-TEST-' . bin2hex(random_bytes(4)),
+                'user_id' => $userId,
+                'hazard_type_id' => $hazardTypeId,
+                'region_id' => $regionId,
+                'title' => 'Laporan Uji Forgery',
+                'description' => 'Uji pemalsuan baseline',
+                'status' => 'pending',
+                'is_baseline' => $isBaseline,
+                'baseline_key' => $baselineKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            'data_sources' => fn (bool $isBaseline, ?string $baselineKey) => [
+                'name' => 'Sumber Uji ' . bin2hex(random_bytes(3)),
+                'provider' => 'Uji Provider',
+                'source_type' => 'api',
+                'category' => 'seismology',
+                'endpoint_url' => 'https://example.test/' . bin2hex(random_bytes(3)),
+                'status' => 'active',
+                'is_baseline' => $isBaseline,
+                'baseline_key' => $baselineKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            'shelters' => fn (bool $isBaseline, ?string $baselineKey) => [
+                'name' => 'Shelter Uji ' . bin2hex(random_bytes(3)),
+                'facility_type' => 'community_hall',
+                'address' => 'Jl. Uji No. 99',
+                'region_id' => $regionId,
+                'capacity' => 100,
+                'operational_status' => 'open',
+                'verification_status' => 'VERIFIED',
+                'is_baseline' => $isBaseline,
+                'baseline_key' => $baselineKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            'hazard_events' => fn (bool $isBaseline, ?string $baselineKey) => [
+                'title' => 'Event Uji ' . bin2hex(random_bytes(3)),
+                'hazard_type_id' => $hazardTypeId,
+                'data_source_id' => $dataSourceId,
+                'region_id' => $regionId,
+                'severity' => 'low',
+                'status' => 'active',
+                'occurred_at' => now(),
+                'reported_at' => now(),
+                'is_baseline' => $isBaseline,
+                'baseline_key' => $baselineKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            'risk_assessments' => fn (bool $isBaseline, ?string $baselineKey) => [
+                'region_id' => $regionId,
+                'hazard_type_id' => $hazardTypeId,
+                'title' => 'Risk Uji ' . bin2hex(random_bytes(3)),
+                'risk_level' => 'low',
+                'risk_score' => 15.00,
+                'methodology_version' => 'v2.0-test',
+                'assessed_at' => now(),
+                'is_baseline' => $isBaseline,
+                'baseline_key' => $baselineKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            'ai_insights' => fn (bool $isBaseline, ?string $baselineKey) => [
+                'region_id' => $regionId,
+                'hazard_type_id' => $hazardTypeId,
+                'title' => 'Insight Uji ' . bin2hex(random_bytes(3)),
+                'insight_type' => 'risk_analysis',
+                'summary' => 'Ringkasan uji.',
+                'recommendations' => json_encode(['Pantau']),
+                'confidence_score' => 0.500,
+                'generation_mode' => 'rule_based',
+                'is_baseline' => $isBaseline,
+                'baseline_key' => $baselineKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ];
+
+        try {
+            foreach ($tablePayloads as $table => $buildRow) {
+                // 1. INSERT with is_baseline = true -> REJECTED
+                try {
+                    DB::transaction(function () use ($table, $buildRow): void {
+                        DB::statement('SET LOCAL ROLE sentravax_app_forge_test');
+                        DB::table($table)->insert($buildRow(true, 'svx-forged-' . bin2hex(random_bytes(3))));
+                    });
+                    $this->fail("Expected INSERT with is_baseline=true to be rejected on {$table}");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString('SENTRAVAX baseline protection', $e->getMessage());
+                }
+
+                // 2. INSERT with official baseline_key -> REJECTED
+                try {
+                    DB::transaction(function () use ($table, $buildRow): void {
+                        DB::statement('SET LOCAL ROLE sentravax_app_forge_test');
+                        DB::table($table)->insert($buildRow(true, 'svx-baseline-forged-' . $table));
+                    });
+                    $this->fail("Expected INSERT with official baseline_key to be rejected on {$table}");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString('SENTRAVAX baseline protection', $e->getMessage());
+                }
+
+                // 3. INSERT with is_baseline = false AND baseline_key populated -> REJECTED
+                try {
+                    DB::transaction(function () use ($table, $buildRow): void {
+                        DB::statement('SET LOCAL ROLE sentravax_app_forge_test');
+                        DB::table($table)->insert($buildRow(false, 'svx-sneaky-key-' . $table));
+                    });
+                    $this->fail("Expected INSERT with is_baseline=false & baseline_key!=null to be rejected on {$table}");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString('SENTRAVAX baseline protection', $e->getMessage());
+                }
+
+                // 4. Normal INSERT (is_baseline = false, baseline_key = null) -> ALLOWED
+                $normalId = DB::transaction(function () use ($table, $buildRow): int {
+                    DB::statement('SET LOCAL ROLE sentravax_app_forge_test');
+
+                    return DB::table($table)->insertGetId($buildRow(false, null));
+                });
+                DB::statement('RESET ROLE');
+                $this->assertGreaterThan(0, $normalId);
+
+                // 5. UPDATE normal row to is_baseline = true -> REJECTED
+                try {
+                    DB::transaction(function () use ($table, $normalId): void {
+                        DB::statement('SET LOCAL ROLE sentravax_app_forge_test');
+                        DB::table($table)->where('id', $normalId)->update(['is_baseline' => true]);
+                    });
+                    $this->fail("Expected UPDATE promoting normal row to is_baseline=true to be rejected on {$table}");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString('SENTRAVAX baseline protection', $e->getMessage());
+                }
+
+                // 6. UPDATE normal row to assign baseline_key -> REJECTED
+                try {
+                    DB::transaction(function () use ($table, $normalId): void {
+                        DB::statement('SET LOCAL ROLE sentravax_app_forge_test');
+                        DB::table($table)->where('id', $normalId)->update(['baseline_key' => 'svx-baseline-hijack-' . $table]);
+                    });
+                    $this->fail("Expected UPDATE assigning baseline_key to normal row to be rejected on {$table}");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString('SENTRAVAX baseline protection', $e->getMessage());
+                }
+            }
+        } finally {
+            DB::statement('RESET ROLE');
+            DB::statement('REVOKE ALL ON community_reports, data_sources, shelters, hazard_events, risk_assessments, ai_insights FROM sentravax_app_forge_test');
+            DB::statement('REVOKE ALL ON SEQUENCE community_reports_id_seq, data_sources_id_seq, shelters_id_seq, hazard_events_id_seq, risk_assessments_id_seq, ai_insights_id_seq FROM sentravax_app_forge_test');
+            DB::statement('REVOKE USAGE ON SCHEMA public FROM sentravax_app_forge_test');
+            DB::statement('DROP ROLE IF EXISTS sentravax_app_forge_test');
+        }
+    }
+
+    public function test_datasource_exception_allows_sync_updates_and_blocks_identity_changes_across_all_layers(): void
+    {
+        $this->seed(SentravaxMasterSeeder::class);
+        $source = DataSource::where('baseline_key', 'svx-baseline-source-bmkg-tews')->firstOrFail();
+
+        // 1. Eloquent sync updates allowed
+        $source->update([
+            'status' => 'active',
+            'last_fetched_at' => now(),
+            'last_successful_at' => now(),
+        ]);
+
+        // 2. Query Builder sync updates allowed, but is_baseline/baseline_key updates blocked
+        DataSource::where('id', $source->id)->update(['status' => 'active']);
+        try {
+            DataSource::where('id', $source->id)->update(['baseline_key' => 'svx-forged']);
+            $this->fail('Expected Query Builder baseline_key update on DataSource to be rejected');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Operasi query builder ditolak', $e->getMessage());
+        }
+
+        // 3. Raw SQL identity updates blocked by PostgreSQL trigger while operational sync updates succeed
+        foreach (['name' => 'Forged', 'provider' => 'Forged', 'endpoint_url' => 'https://evil.test', 'is_baseline' => false, 'baseline_key' => 'svx-forged'] as $col => $val) {
+            try {
+                DB::transaction(fn () => DB::table('data_sources')->where('id', $source->id)->update([$col => $val]));
+                $this->fail("Expected PostgreSQL trigger to block updating DataSource.{$col}");
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('SENTRAVAX baseline protection', $e->getMessage());
+            }
+        }
+
+        DB::table('data_sources')->where('id', $source->id)->update([
+            'status' => 'active',
+            'last_fetched_at' => now(),
+            'last_successful_at' => now(),
+        ]);
+        $this->assertTrue((bool) $source->fresh()->is_baseline);
+    }
 }
