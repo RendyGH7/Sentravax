@@ -188,6 +188,7 @@ tar -xzf /path/to/sentravax_backup_YYYY_MM_DD_His/public_uploads.tar.gz -C /var/
 - **Application Logs**: `backend/storage/logs/laravel.log` (`LOG_STACK=daily` and `LOG_DAILY_DAYS=14` in `.env` for 14-day rotation).
 - **Email Verification (Production SMTP)**: Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` in server `.env` (never commit SMTP secrets) so newly registered users receive verification links for `/preparedness/checklist/sync`.
 - **Encrypted Backups & Private Media**: Set `BACKUP_ENCRYPTION_KEY` (`base64:<32-bytes>`) in `/etc/sentravax/backend.env` (`0600`, `www-data`), keep `storage/app/private` (`0750`) and `storage/app/backups` (`0750`) non-public, and never expose `/storage/community_reports/*` via Nginx.
+- **Offsite S3 Backup & Operational Alerting**: Keep `BACKUP_OFFSITE_ENABLED=false` until S3-compatible credentials (`AWS_*`) are provisioned in `/etc/sentravax/backend.env`. Admin operational health (`GET /api/v1/admin/monitoring/system-health`) reports `HEALTHY` / `DEGRADED` / `FAILED` / `UNKNOWN` from verifiable scheduler/backup/offsite/restore/queue/disk state without exposing secrets. Configure `MONITORING_ALERTS_ENABLED=true` with `MONITORING_ALERT_WEBHOOK_URL` and/or `MONITORING_ALERT_EMAIL` for failure notifications.
 - **Worker Logs**: `/var/log/sentravax/worker.log`.
 - **Service Restart**:
   ```bash

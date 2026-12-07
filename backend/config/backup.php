@@ -24,6 +24,8 @@ return [
         'disk' => env('BACKUP_OFFSITE_DISK', 's3'),
         'prefix' => env('BACKUP_OFFSITE_PREFIX', 'sentravax-backups'),
         'max_retries' => (int) env('BACKUP_OFFSITE_RETRIES', 3),
+        'timeout_seconds' => (int) env('BACKUP_OFFSITE_TIMEOUT', 120),
+        'verify_checksum' => (bool) env('BACKUP_OFFSITE_VERIFY_CHECKSUM', true),
         'retention_days' => (int) env('BACKUP_OFFSITE_RETENTION_DAYS', 30),
     ],
 ];

@@ -199,3 +199,13 @@ Artisan::command('sentravax:sync-sources', function (\App\Services\ExternalData\
 \Illuminate\Support\Facades\Schedule::command('queue:prune-failed --hours=168')
     ->daily()
     ->name('sentravax-prune-failed-jobs');
+
+\Illuminate\Support\Facades\Schedule::call(function (\App\Services\Monitoring\OperationalMonitoringService $monitoring): void {
+    $monitoring->recordSchedulerHeartbeat(['source' => 'laravel_schedule']);
+})
+    ->everyMinute()
+    ->name('sentravax-scheduler-heartbeat');
+
+\Illuminate\Support\Facades\Schedule::command('sentravax:prune-backups')
+    ->dailyAt('03:00')
+    ->name('sentravax-prune-backups');

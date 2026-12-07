@@ -3,4 +3,4 @@
 
 * * * * * cd /var/www/sentravax/backend && php artisan schedule:run >> /dev/null 2>&1
 0 2 * * * cd /var/www/sentravax/backend && php artisan sentravax:backup >> /var/log/sentravax/backup.log 2>&1
-0 3 * * * find /var/www/sentravax/backend/storage/app/backups -maxdepth 1 -name "sentravax_backup_*" -mtime +14 -exec rm -rf {} +
+0 3 * * * cd /var/www/sentravax/backend && php artisan sentravax:prune-backups >> /var/log/sentravax/backup.log 2>&1

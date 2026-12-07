@@ -11,6 +11,7 @@ use App\Models\DataSourceSyncRun;
 use App\Models\HazardEvent;
 use App\Models\User;
 use App\Services\ExternalData\DataSyncService;
+use App\Services\Monitoring\OperationalMonitoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -284,7 +285,7 @@ class AdminOverviewController extends Controller
     /**
      * Dedicated operational health & diagnostics endpoint for administrator.
      */
-    public function systemHealth(): JsonResponse
+    public function systemHealth(OperationalMonitoringService $monitoring): JsonResponse
     {
         $t0 = microtime(true);
         $dbConnected = true;
@@ -373,12 +374,16 @@ class AdminOverviewController extends Controller
             ],
         ];
 
+        $operational = $monitoring->evaluateOperationalChecks($failedJobs, $pendingJobs);
+        $overallStatus = ! $dbConnected ? 'FAILED' : $operational['overall_status'];
+        $schedulerCheck = $operational['checks']['scheduler'];
+
         return response()->json([
             'success' => true,
             'message' => 'Status kesehatan infrastruktur operasional berhasil diperiksa.',
             'data' => [
                 'timestamp' => now()->toIso8601String(),
-                'overall_status' => $dbConnected ? 'HEALTHY' : 'DEGRADED',
+                'overall_status' => $overallStatus,
                 'database' => [
                     'status' => $dbConnected ? 'ONLINE' : 'OFFLINE',
                     'connected' => $dbConnected,
@@ -409,11 +414,12 @@ class AdminOverviewController extends Controller
                     'disks' => ['public' => $storageWritable ? 'WRITEABLE' : 'READONLY'],
                 ],
                 'scheduler' => [
-                    'status' => 'ACTIVE',
-                    'heartbeat_status' => $schedulerHeartbeatStatus,
+                    'status' => $schedulerCheck['status'],
+                    'heartbeat_status' => $schedulerCheck['status'],
                     'last_run' => $schedulerLastRun,
-                    'heartbeat' => now()->toIso8601String(),
+                    'heartbeat' => $schedulerCheck['last_heartbeat_at'],
                 ],
+                'operational_checks' => $operational['checks'],
                 'external_connectivity' => [
                     'bmkg' => [
                         'url' => 'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json',

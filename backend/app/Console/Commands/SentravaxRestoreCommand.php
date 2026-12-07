@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupEncryptionService;
+use App\Services\Monitoring\OperationalMonitoringService;
 use Illuminate\Console\Command;
 use RuntimeException;
 
@@ -33,7 +34,7 @@ class SentravaxRestoreCommand extends Command
 
     protected $description = 'Verify manifest HMAC, archive safety, and checksums before restoring with an atomic locked recovery journal';
 
-    public function handle(BackupEncryptionService $encryption): int
+    public function handle(BackupEncryptionService $encryption, OperationalMonitoringService $monitoring): int
     {
         $bundleDir = rtrim((string) $this->argument('bundleDir'), '\\/');
         $manifestPath = $bundleDir . DIRECTORY_SEPARATOR . 'manifest.json';
@@ -243,9 +244,17 @@ class SentravaxRestoreCommand extends Command
                 $this->writeJournal($journalPath, $journal, $encryption, $hasKey ? (string) $encryptionKey : null);
             }
 
+            $monitoring->recordRestoreResult('HEALTHY', [
+                'bundle_id' => $bundleId,
+                'target_db' => $this->option('skip-db') ? 'skipped' : (string) $targetDb,
+            ]);
             $this->info("Restore verification succeeded for bundle: {$bundleDir}");
             return self::SUCCESS;
         } catch (\Throwable $e) {
+            $monitoring->recordRestoreResult('FAILED', [
+                'bundle_id' => $bundleId ?? null,
+                'error' => $e->getMessage(),
+            ]);
             $this->error('Restore failed: ' . $e->getMessage());
             return self::FAILURE;
         } finally {

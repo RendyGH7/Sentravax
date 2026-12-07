@@ -35,3 +35,12 @@
   2. Separate PostgreSQL roles: `sentravax_migrator` (table owner, used only for migrations and `sentravax:restore`) vs `sentravax_app` (runtime `SELECT/INSERT/UPDATE/DELETE` only, `REVOKE TRUNCATE`).
   3. Attach a PostgreSQL `BEFORE UPDATE OR DELETE` trigger on baseline tables checking `IF OLD.is_baseline = true` (with an exception for `data_sources` sync metadata columns `last_fetched_at` / `status` and session-local `current_setting('sentravax.allow_baseline_maintenance', true) = 'on'` restricted to `sentravax_migrator`).
   4. **Restore Compatibility**: `pg_dump` restores triggers after table `COPY`/inserts, so restoring a backup into a clean staging DB succeeds without trigger interference.
+
+
+## Offsite Encrypted Backup & Verification (Phase 8.23)
+
+- **Configuration**: Set `BACKUP_OFFSITE_ENABLED=true`, `BACKUP_OFFSITE_DISK=s3`, `BACKUP_OFFSITE_PREFIX=sentravax-backups`, plus S3-compatible credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, and `AWS_ENDPOINT` / `AWS_USE_PATH_STYLE_ENDPOINT=true` for R2/MinIO/Spaces) in `/etc/sentravax/backend.env` (`0600`).
+- **Unique Object Keys**: Only finalized, HMAC-signed bundles are uploaded to `{prefix}/{bundle_dir}/{filename}`. Staging `.tmp_backup_*` directories are never uploaded.
+- **Post-Upload Verification**: Each uploaded object is verified for existence, exact byte size, and local SHA-256 after downloading to a temporary file (never trusting remote ETag as SHA-256).
+- **Failure & Local Restore**: If offsite upload or verification fails, `sentravax:backup` exits non-zero (`1`), logs a redacted error, preserves the local backup bundle intact, and triggers an optional operational alert. Local restore (`php artisan sentravax:restore`) does not require S3 connectivity.
+- **Safe Local Retention**: `php artisan sentravax:prune-backups` (scheduled daily at `03:00`) preserves at least `--min-keep=1` valid finalized backup, never deletes offsite objects, and skips pruning whenever the latest recorded backup status is `FAILED`.

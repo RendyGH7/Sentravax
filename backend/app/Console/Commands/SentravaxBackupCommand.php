@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupEncryptionService;
+use App\Services\Backup\OffsiteBackupService;
+use App\Services\Monitoring\OperationalMonitoringService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -25,8 +27,11 @@ class SentravaxBackupCommand extends Command
 
     protected $description = 'Execute atomic PostgreSQL, public media, and private media backup with consistency verification and HMAC-signed manifest';
 
-    public function handle(BackupEncryptionService $encryption): int
-    {
+    public function handle(
+        BackupEncryptionService $encryption,
+        OffsiteBackupService $offsite,
+        OperationalMonitoringService $monitoring
+    ): int {
         $this->info('Starting SENTRAVAX v2.1 atomic backup...');
 
         $baseOutput = rtrim((string) ($this->option('output-dir') ?: storage_path('app/backups')), '\\/');
@@ -222,6 +227,11 @@ class SentravaxBackupCommand extends Command
                 throw new RuntimeException('Atomic promotion of backup bundle failed.');
             }
 
+            $monitoring->recordBackupResult('HEALTHY', [
+                'bundle_dir' => basename($finalDir),
+                'encrypted' => $encryptionMeta['enabled'],
+            ]);
+
             $this->info(sprintf(
                 'Backup v2.1 complete at %s | DB=%s | Public=%d files | Private=%d files | Encrypted=%s',
                 $finalDir,
@@ -231,10 +241,37 @@ class SentravaxBackupCommand extends Command
                 $encryptionMeta['enabled'] ? 'yes (aes-256-gcm + hmac-sha256)' : 'no'
             ));
 
+            if (config('backup.offsite.enabled', false)) {
+                try {
+                    $offsiteResult = $offsite->uploadBundle($finalDir, $manifestPayload);
+                    $monitoring->recordOffsiteResult('HEALTHY', [
+                        'bundle_id' => $offsiteResult['bundle_id'] ?? null,
+                        'verified' => $offsiteResult['verified'] ?? false,
+                        'object_count' => count($offsiteResult['objects'] ?? []),
+                    ]);
+                    $this->info(sprintf(
+                        'Offsite backup uploaded & verified (%d objects on disk=%s).',
+                        count($offsiteResult['objects'] ?? []),
+                        $offsiteResult['disk'] ?? config('backup.offsite.disk')
+                    ));
+                } catch (\Throwable $offsiteErr) {
+                    $safeMsg = $offsite->redactSecrets($offsiteErr->getMessage());
+                    $monitoring->recordOffsiteResult('FAILED', [
+                        'bundle_dir' => basename($finalDir),
+                        'error' => $safeMsg,
+                    ]);
+                    $this->error("Offsite upload failed (local backup preserved at {$finalDir}): {$safeMsg}");
+
+                    return self::FAILURE;
+                }
+            }
+
             return self::SUCCESS;
         } catch (\Throwable $e) {
             $this->cleanupDir($stagingDir);
-            $this->error('Backup failed: ' . $e->getMessage());
+            $safeError = $offsite->redactSecrets($e->getMessage());
+            $monitoring->recordBackupResult('FAILED', ['error' => $safeError]);
+            $this->error('Backup failed: ' . $safeError);
             return self::FAILURE;
         }
     }
