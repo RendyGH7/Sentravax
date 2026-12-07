@@ -33,7 +33,7 @@
 - **Target PostgreSQL Hardening**:
   1. Migrate `shelters`, `hazard_events`, `risk_assessments`, `ai_insights`, and `data_sources` to explicit `is_baseline BOOLEAN NOT NULL DEFAULT false` + `baseline_key VARCHAR(64) NULL UNIQUE`.
   2. Separate PostgreSQL roles: `sentravax_migrator` (table owner, used only for migrations and `sentravax:restore`) vs `sentravax_app` (runtime `SELECT/INSERT/UPDATE/DELETE` only, `REVOKE TRUNCATE`).
-  3. Attach a PostgreSQL `BEFORE UPDATE OR DELETE` trigger on baseline tables checking `IF OLD.is_baseline = true` (with an exception for `data_sources` sync metadata columns `last_fetched_at` / `status` and session-local `current_setting('sentravax.allow_baseline_maintenance', true) = 'on'` restricted to `sentravax_migrator`).
+  3. PostgreSQL `BEFORE INSERT OR UPDATE OR DELETE` triggers (`trg_{table}_protect_baseline` / `sentravax_protect_baseline_row()`, `SECURITY INVOKER`, `SET search_path = pg_catalog, public`) verify `pg_has_role(current_user, c.relowner, 'MEMBER')` (no custom session variable bypass), blocking non-owner `INSERT`/`UPDATE` baseline forgery, blocking `UPDATE`/`DELETE` on baseline rows, and permitting only operational sync columns (`status`, `last_fetched_at`, `last_successful_at`, etc.) on `data_sources`.
   4. **Restore Compatibility**: `pg_dump` restores triggers after table `COPY`/inserts, so restoring a backup into a clean staging DB succeeds without trigger interference.
 
 
@@ -44,3 +44,15 @@
 - **Post-Upload Verification**: Each uploaded object is verified for existence, exact byte size, and local SHA-256 after downloading to a temporary file (never trusting remote ETag as SHA-256).
 - **Failure & Local Restore**: If offsite upload or verification fails, `sentravax:backup` exits non-zero (`1`), logs a redacted error, preserves the local backup bundle intact, and triggers an optional operational alert. Local restore (`php artisan sentravax:restore`) does not require S3 connectivity.
 - **Safe Local Retention**: `php artisan sentravax:prune-backups` (scheduled daily at `03:00`) preserves at least `--min-keep=1` valid finalized backup, never deletes offsite objects, and skips pruning whenever the latest recorded backup status is `FAILED`.
+
+## PostgreSQL Role Separation & Safe Migration Procedure (Phase 8.24.2)
+
+- **Role Matrix**:
+  - `sentravax_migrator`: Owns `public` schema tables/sequences/functions; used **only** for `php artisan migrate`, maintenance, and `php artisan sentravax:restore`.
+  - `sentravax_app`: `NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`; **not** a member (direct or indirect) of `sentravax_migrator` or any superuser; `REVOKE CREATE ON SCHEMA public FROM PUBLIC` & `sentravax_app`; `REVOKE TRUNCATE` on all tables; granted only `SELECT, INSERT, UPDATE, DELETE` on tables and `USAGE, SELECT` on sequences. Cannot execute `SET ROLE sentravax_migrator`, `ALTER TABLE ... DISABLE TRIGGER`, or `CREATE OR REPLACE FUNCTION`.
+- **Safe Upgrade Procedure**:
+  1. Take and verify a pre-upgrade encrypted backup (`php artisan sentravax:backup`).
+  2. Run `php artisan migrate --force` using the `sentravax_migrator` connection.
+  3. Switch runtime `.env` (`DB_USERNAME`) to `sentravax_app` and restart PHP-FPM/queue workers.
+  4. Verify active `BEFORE INSERT OR DELETE OR UPDATE` triggers via `pg_trigger` and confirm `sentravax_app` is not a member of `sentravax_migrator` (`pg_auth_members`).
+  5. If migration fails, restore from the verified pre-upgrade backup bundle into staging (`php artisan sentravax:restore`) rather than dropping `is_baseline`/`baseline_key` columns.

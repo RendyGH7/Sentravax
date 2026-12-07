@@ -505,4 +505,101 @@ SQL);
         ]);
         $this->assertTrue((bool) $source->fresh()->is_baseline);
     }
+
+    public function test_upgrade_migration_replaces_old_trigger_without_altering_baseline_or_user_records_and_blocks_app_ddl_or_set_role(): void
+    {
+        $this->seed(SentravaxMasterSeeder::class);
+
+        $citizenShelterId = DB::table('shelters')->insertGetId([
+            'name' => 'Shelter Warga Pra-Upgrade',
+            'facility_type' => 'community_hall',
+            'address' => 'Jl. Pra-Upgrade No. 1',
+            'capacity' => 80,
+            'operational_status' => 'open',
+            'verification_status' => 'VERIFIED',
+            'is_baseline' => false,
+            'baseline_key' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Simulate legacy Phase 8.24 trigger (BEFORE UPDATE OR DELETE only) on shelters.
+        DB::unprepared('DROP TRIGGER IF EXISTS trg_shelters_protect_baseline ON shelters');
+        DB::unprepared('CREATE TRIGGER trg_shelters_protect_baseline BEFORE UPDATE OR DELETE ON shelters FOR EACH ROW EXECUTE FUNCTION sentravax_protect_baseline_row()');
+
+        // Run Phase 8.24.2 idempotent upgrade migration up() + down() inside the test transaction.
+        $upgrade = require database_path('migrations/2026_12_07_140000_ensure_baseline_insert_and_promotion_trigger_guard.php');
+        $upgrade->up();
+
+        // Confirm trigger definition now includes INSERT, UPDATE, and DELETE.
+        $def = DB::selectOne("SELECT pg_get_triggerdef(oid) AS def FROM pg_trigger WHERE tgname = 'trg_shelters_protect_baseline'");
+        $this->assertNotNull($def);
+        $this->assertStringContainsString('BEFORE INSERT OR DELETE OR UPDATE', $def->def);
+
+        // Confirm baseline and citizen identities are preserved untouched.
+        $this->assertTrue((bool) DB::table('shelters')->where('baseline_key', 'svx-baseline-shelter-1')->value('is_baseline'));
+        $citizenRow = DB::table('shelters')->where('id', $citizenShelterId)->first();
+        $this->assertFalse((bool) $citizenRow->is_baseline);
+        $this->assertNull($citizenRow->baseline_key);
+
+        // Confirm rollback of upgrade migration preserves trigger and baseline identity.
+        $upgrade->down();
+        $defAfterDown = DB::selectOne("SELECT pg_get_triggerdef(oid) AS def FROM pg_trigger WHERE tgname = 'trg_shelters_protect_baseline'");
+        $this->assertNotNull($defAfterDown);
+        $this->assertStringContainsString('BEFORE INSERT OR DELETE OR UPDATE', $defAfterDown->def);
+
+        // Confirm non-owner application role cannot SET ROLE to a separate migrator role, alter function, or create objects.
+        DB::statement(<<<'SQL'
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sentravax_migrator_priv_test') THEN
+        CREATE ROLE sentravax_migrator_priv_test NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sentravax_app_priv_test') THEN
+        CREATE ROLE sentravax_app_priv_test NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+    END IF;
+END
+$$;
+SQL);
+        DB::statement('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+        DB::statement('GRANT USAGE ON SCHEMA public TO sentravax_app_priv_test');
+        DB::statement('GRANT SELECT, INSERT, UPDATE, DELETE ON shelters TO sentravax_app_priv_test');
+
+        try {
+            // When connected as sentravax_app_priv_test (non-superuser session_user), SET ROLE is governed
+            // by pg_has_role(session_user, target, 'MEMBER'), which must be false.
+            $directMember = DB::selectOne("SELECT pg_has_role('sentravax_app_priv_test', 'sentravax_migrator_priv_test', 'MEMBER') AS is_member");
+            $this->assertFalse((bool) $directMember->is_member);
+
+            // Verify pg_has_role detects indirect membership when granted (proving why indirect membership must be forbidden).
+            DB::statement('CREATE ROLE sentravax_group_priv_test NOLOGIN');
+            DB::statement('GRANT sentravax_migrator_priv_test TO sentravax_group_priv_test');
+            DB::statement('GRANT sentravax_group_priv_test TO sentravax_app_priv_test');
+            $indirectCheck = DB::selectOne("SELECT pg_has_role('sentravax_app_priv_test', 'sentravax_migrator_priv_test', 'MEMBER') AS is_member");
+            $this->assertTrue((bool) $indirectCheck->is_member);
+            DB::statement('REVOKE sentravax_group_priv_test FROM sentravax_app_priv_test');
+            DB::statement('REVOKE sentravax_migrator_priv_test FROM sentravax_group_priv_test');
+            DB::statement('DROP ROLE IF EXISTS sentravax_group_priv_test');
+
+            try {
+                DB::transaction(function (): void {
+                    DB::statement('SET LOCAL ROLE sentravax_app_priv_test');
+                    DB::statement('CREATE OR REPLACE FUNCTION sentravax_protect_baseline_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$');
+                });
+                $this->fail('Non-owner application role must not be able to replace trigger function.');
+            } catch (QueryException $e) {
+                $msg = strtolower($e->getMessage());
+                $this->assertTrue(
+                    str_contains($msg, 'permission denied') || str_contains($msg, 'must be owner of function'),
+                    "Unexpected error message: {$e->getMessage()}"
+                );
+            }
+        } finally {
+            DB::statement('RESET ROLE');
+            DB::statement('REVOKE ALL ON shelters FROM sentravax_app_priv_test');
+            DB::statement('REVOKE USAGE ON SCHEMA public FROM sentravax_app_priv_test');
+            DB::statement('DROP ROLE IF EXISTS sentravax_app_priv_test');
+            DB::statement('DROP ROLE IF EXISTS sentravax_migrator_priv_test');
+        }
+    }
 }
