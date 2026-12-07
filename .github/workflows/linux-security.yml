@@ -35,10 +35,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP 8.3 with GD, OpenSSL, Zlib, PgSQL
+      - name: Setup PHP 8.4 with GD, OpenSSL, Zlib, PgSQL
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: pdo_pgsql, pgsql, gd, openssl, zlib, fileinfo, exif
           tools: composer:v2
           coverage: none
@@ -62,7 +62,10 @@ jobs:
 
       - name: Install backend Composer dependencies
         working-directory: backend
-        run: composer install --no-interaction --prefer-dist --no-progress
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          php -v
+          composer check-platform-reqs
 
       - name: Prepare isolated testing environment
         working-directory: backend
