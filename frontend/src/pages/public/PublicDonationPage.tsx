@@ -16,6 +16,7 @@ import {
   Baby,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTheme } from '../../app/context/theme-context';
 import {
   DONATION_CAMPAIGNS as CAMPAIGNS,
   PRESET_DONATION_AMOUNTS as PRESET_AMOUNTS,
@@ -64,6 +65,8 @@ const PAYMENT_METHODS: PaymentMethodOption[] = [
 ];
 
 export const PublicDonationPage: React.FC = () => {
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(CAMPAIGNS[0].id);
   const [amount, setAmount] = useState<number>(50_000);
   const [customAmountInput, setCustomAmountInput] = useState<string>('50000');
@@ -180,24 +183,61 @@ export const PublicDonationPage: React.FC = () => {
   }, [donors]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6 text-neutral-100">
+    <div
+      data-dark-media={!isLight ? 'true' : undefined}
+      className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6 ${
+        isLight ? 'text-neutral-900' : 'text-neutral-100'
+      }`}
+    >
       {/* Clean Visual Hero with Custom Humanitarian Artwork */}
-      <div className="bg-[#111513] border border-white/10 rounded-3xl px-6 py-10 sm:px-10 sm:py-14 shadow-xl relative overflow-hidden">
+      <div
+        className={`rounded-3xl px-6 py-10 sm:px-10 sm:py-14 relative overflow-hidden transition-colors ${
+          isLight
+            ? 'bg-gradient-to-br from-rose-50 via-white to-amber-50/70 border border-rose-200/80 shadow-xl'
+            : 'bg-[#111513] border border-white/10 shadow-xl'
+        }`}
+      >
         <img
           src="/images/donation-banner.jpg"
           alt="Ilustrasi Solidaritas & Donasi Kemanusiaan SENTRAVAX"
           loading="eager"
-          className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-45 select-none"
+          className={`pointer-events-none absolute inset-0 w-full h-full object-cover object-center select-none transition-all ${
+            isLight
+              ? 'brightness-150 contrast-90 saturate-110 opacity-35'
+              : 'opacity-45'
+          }`}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0f11]/65 via-[#0d0f11]/45 to-[#0d0f11]/80" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.52)_0%,_transparent_75%)]" />
+        <div
+          className={`pointer-events-none absolute inset-0 ${
+            isLight
+              ? 'bg-gradient-to-b from-white/75 via-white/55 to-rose-50/85'
+              : 'bg-gradient-to-b from-[#0d0f11]/75 via-[#0d0f11]/55 to-[#0d0f11]/85'
+          }`}
+        />
+        <div
+          className={`pointer-events-none absolute inset-0 ${
+            isLight
+              ? 'bg-[radial-gradient(ellipse_at_center,_rgba(255,255,255,0.72)_0%,_transparent_75%)]'
+              : 'bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.58)_0%,_transparent_75%)]'
+          }`}
+        />
 
         <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto space-y-3">
-          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight drop-shadow-sm">
+          <h1
+            className={`text-2xl sm:text-4xl font-black tracking-tight leading-tight ${
+              isLight ? 'text-neutral-900' : 'text-white drop-shadow-sm'
+            }`}
+          >
             Satu Kebaikan,{' '}
-            <span className="text-rose-400">Harapan Baru bagi Mereka</span>
+            <span className={isLight ? 'text-rose-700' : 'text-rose-400'}>
+              Harapan Baru bagi Mereka
+            </span>
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-lg mx-auto">
+          <p
+            className={`text-xs sm:text-sm leading-relaxed max-w-lg mx-auto ${
+              isLight ? 'text-neutral-700' : 'text-neutral-200'
+            }`}
+          >
             Sekecil apa pun uluran tangan Anda sangat berarti bagi para penyintas di pengungsian.
           </p>
         </div>
@@ -208,11 +248,19 @@ export const PublicDonationPage: React.FC = () => {
         {/* Left: Clean Donation Form */}
         <form
           onSubmit={handleOpenCheckout}
-          className="lg:col-span-7 bg-[#14171a] border border-white/10 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl"
+          className={`lg:col-span-7 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl ${
+            isLight
+              ? 'bg-white border border-neutral-200'
+              : 'bg-[#14171a] border border-white/10'
+          }`}
         >
           {/* 1. Tujuan */}
           <div className="space-y-2.5">
-            <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
+            <label
+              className={`block text-xs font-bold uppercase tracking-wider ${
+                isLight ? 'text-neutral-700' : 'text-neutral-300'
+              }`}
+            >
               Tujuan Bantuan
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -226,13 +274,21 @@ export const PublicDonationPage: React.FC = () => {
                     onClick={() => setSelectedCampaignId(camp.id)}
                     className={`flex items-center gap-3 text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
                       active
-                        ? 'bg-rose-500/12 border-rose-500 text-white'
-                        : 'bg-[#0d0f11]/70 border-white/10 text-neutral-300 hover:border-white/25'
+                        ? isLight
+                          ? 'bg-rose-50 border-rose-500 text-neutral-900'
+                          : 'bg-rose-500/12 border-rose-500 text-white'
+                        : isLight
+                          ? 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                          : 'bg-[#0d0f11]/70 border-white/10 text-neutral-300 hover:border-white/25'
                     }`}
                   >
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        active ? 'bg-rose-600 text-white' : 'bg-white/5 text-rose-400'
+                        active
+                          ? 'bg-rose-600 text-white'
+                          : isLight
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-white/5 text-rose-400'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -240,7 +296,11 @@ export const PublicDonationPage: React.FC = () => {
                     <span className="text-xs sm:text-sm font-bold leading-snug flex-1">
                       {camp.title}
                     </span>
-                    {active && <CheckCircle2 className="w-4 h-4 text-rose-400 shrink-0" />}
+                    {active && (
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${isLight ? 'text-rose-600' : 'text-rose-400'}`}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -248,8 +308,12 @@ export const PublicDonationPage: React.FC = () => {
           </div>
 
           {/* 2. Nominal */}
-          <div className="space-y-2.5 pt-1 border-t border-white/10">
-            <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider pt-2">
+          <div className={`space-y-2.5 pt-1 border-t ${isLight ? 'border-neutral-200' : 'border-white/10'}`}>
+            <label
+              className={`block text-xs font-bold uppercase tracking-wider pt-2 ${
+                isLight ? 'text-neutral-700' : 'text-neutral-300'
+              }`}
+            >
               Nominal Donasi
             </label>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -261,7 +325,9 @@ export const PublicDonationPage: React.FC = () => {
                   className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     amount === preset
                       ? 'bg-rose-700 border-rose-600 text-white'
-                      : 'bg-[#0d0f11] border-white/10 text-neutral-200 hover:border-white/25'
+                      : isLight
+                        ? 'bg-neutral-50 border-neutral-200 text-neutral-800 hover:border-neutral-300'
+                        : 'bg-[#0d0f11] border-white/10 text-neutral-200 hover:border-white/25'
                   }`}
                 >
                   {preset / 1000}rb
@@ -269,7 +335,11 @@ export const PublicDonationPage: React.FC = () => {
               ))}
             </div>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-rose-400">
+              <span
+                className={`absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold ${
+                  isLight ? 'text-rose-700' : 'text-rose-400'
+                }`}
+              >
                 Rp
               </span>
               <input
@@ -278,18 +348,33 @@ export const PublicDonationPage: React.FC = () => {
                 value={customAmountInput}
                 onChange={(e) => handleCustomAmountChange(e.target.value)}
                 placeholder="Nominal bebas (min Rp 5.000)"
-                className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#0d0f11] border border-white/15 text-white text-sm font-bold focus:outline-none focus:border-rose-500"
+                className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm font-bold focus:outline-none focus:border-rose-500 ${
+                  isLight
+                    ? 'bg-white border-neutral-300 text-neutral-900 placeholder-neutral-400'
+                    : 'bg-[#0d0f11] border-white/15 text-white placeholder-neutral-500'
+                }`}
               />
             </div>
           </div>
 
           {/* 3. Identitas & Pesan */}
-          <div className="space-y-2.5 pt-1 border-t border-white/10">
+          <div className={`space-y-2.5 pt-1 border-t ${isLight ? 'border-neutral-200' : 'border-white/10'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
-                Nama &amp; Doa <span className="normal-case font-normal text-neutral-400">(Tampil: {maskedPreview})</span>
+              <label
+                className={`text-xs font-bold uppercase tracking-wider ${
+                  isLight ? 'text-neutral-700' : 'text-neutral-300'
+                }`}
+              >
+                Nama &amp; Doa{' '}
+                <span className={`normal-case font-normal ${isLight ? 'text-neutral-500' : 'text-neutral-400'}`}>
+                  (Tampil: {maskedPreview})
+                </span>
               </label>
-              <label className="inline-flex items-center gap-2 text-xs text-neutral-300 cursor-pointer select-none">
+              <label
+                className={`inline-flex items-center gap-2 text-xs cursor-pointer select-none ${
+                  isLight ? 'text-neutral-700' : 'text-neutral-300'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={isAnonymous}
@@ -307,21 +392,33 @@ export const PublicDonationPage: React.FC = () => {
                 value={isAnonymous ? 'Hamba Allah (Anonim)' : donorName}
                 onChange={(e) => setDonorName(e.target.value)}
                 placeholder="Nama Anda"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#0d0f11] border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-500 disabled:opacity-60"
+                className={`w-full px-4 py-2.5 rounded-xl border text-xs sm:text-sm focus:outline-none focus:border-rose-500 disabled:opacity-60 ${
+                  isLight
+                    ? 'bg-white border-neutral-300 text-neutral-900 placeholder-neutral-400'
+                    : 'bg-[#0d0f11] border-white/15 text-white placeholder-neutral-500'
+                }`}
               />
               <input
                 type="text"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Pesan atau doa singkat (opsional)"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#0d0f11] border border-white/15 text-white placeholder-neutral-500 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                className={`w-full px-4 py-2.5 rounded-xl border text-xs sm:text-sm focus:outline-none focus:border-rose-500 ${
+                  isLight
+                    ? 'bg-white border-neutral-300 text-neutral-900 placeholder-neutral-400'
+                    : 'bg-[#0d0f11] border-white/15 text-white placeholder-neutral-500'
+                }`}
               />
             </div>
           </div>
 
           {/* 4. Metode Pembayaran */}
-          <div className="space-y-2.5 pt-1 border-t border-white/10">
-            <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider pt-2">
+          <div className={`space-y-2.5 pt-1 border-t ${isLight ? 'border-neutral-200' : 'border-white/10'}`}>
+            <label
+              className={`block text-xs font-bold uppercase tracking-wider pt-2 ${
+                isLight ? 'text-neutral-700' : 'text-neutral-300'
+              }`}
+            >
               Metode Pembayaran
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -336,7 +433,9 @@ export const PublicDonationPage: React.FC = () => {
                     className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                       active
                         ? 'bg-rose-700 border-rose-600 text-white'
-                        : 'bg-[#0d0f11] border-white/10 text-neutral-300 hover:border-white/25'
+                        : isLight
+                          ? 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                          : 'bg-[#0d0f11] border-white/10 text-neutral-300 hover:border-white/25'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -356,12 +455,20 @@ export const PublicDonationPage: React.FC = () => {
                     onClick={() => setSelectedPaymentId(method.id)}
                     className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       active
-                        ? 'bg-rose-500/12 border-rose-500 text-white'
-                        : 'bg-[#0d0f11]/80 border-white/10 text-neutral-300 hover:border-white/25'
+                        ? isLight
+                          ? 'bg-rose-50 border-rose-500 text-neutral-900'
+                          : 'bg-rose-500/12 border-rose-500 text-white'
+                        : isLight
+                          ? 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                          : 'bg-[#0d0f11]/80 border-white/10 text-neutral-300 hover:border-white/25'
                     }`}
                   >
                     <span className="text-xs font-bold truncate">{method.label}</span>
-                    {active && <CheckCircle2 className="w-4 h-4 text-rose-400 shrink-0" />}
+                    {active && (
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${isLight ? 'text-rose-600' : 'text-rose-400'}`}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -380,10 +487,18 @@ export const PublicDonationPage: React.FC = () => {
         </form>
 
         {/* Right: Endless Top-to-Bottom Smooth Donor Stream with Profile Photos */}
-        <div className="lg:col-span-5 bg-[#14171a] border border-white/10 rounded-3xl p-5 sm:p-7 flex flex-col gap-4 shadow-xl min-h-[480px] lg:min-h-0">
+        <div
+          className={`lg:col-span-5 rounded-3xl p-5 sm:p-7 flex flex-col gap-4 shadow-xl min-h-[480px] lg:min-h-0 ${
+            isLight
+              ? 'bg-white border border-neutral-200'
+              : 'bg-[#14171a] border border-white/10'
+          }`}
+        >
           <div className="flex items-center gap-2 shrink-0">
-            <Users className="w-4 h-4 text-rose-400" />
-            <h2 className="text-base font-extrabold text-white">Jejak Kebaikan Donatur</h2>
+            <Users className={`w-4 h-4 ${isLight ? 'text-rose-700' : 'text-rose-400'}`} />
+            <h2 className={`text-base font-extrabold ${isLight ? 'text-neutral-900' : 'text-white'}`}>
+              Jejak Kebaikan Donatur
+            </h2>
           </div>
 
           <div
@@ -406,27 +521,47 @@ export const PublicDonationPage: React.FC = () => {
                       return (
                         <div
                           key={`${copyIdx}-${donor.id}-${idx}`}
-                          className="p-3.5 rounded-2xl bg-[#0d0f11]/85 border border-white/10 space-y-2"
+                          className={`p-3.5 rounded-2xl border space-y-2 ${
+                            isLight
+                              ? 'bg-neutral-50 border-neutral-200'
+                              : 'bg-[#0d0f11]/85 border-white/10'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <img
                               src={getDonorAvatarUrl(donor.id, avatarIndex)}
                               alt={maskedName}
                               loading="lazy"
-                              className="w-9 h-9 rounded-full object-cover ring-1 ring-rose-400/50 shrink-0"
+                              className={`w-9 h-9 rounded-full object-cover ring-1 shrink-0 ${
+                                isLight ? 'ring-rose-500/60' : 'ring-rose-400/50'
+                              }`}
                             />
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-white truncate">
+                              <div
+                                className={`text-xs font-bold truncate ${
+                                  isLight ? 'text-neutral-900' : 'text-white'
+                                }`}
+                              >
                                 {maskedName}
                               </div>
-                              <div className="text-[10px] text-neutral-400 truncate">
+                              <div
+                                className={`text-[10px] truncate ${
+                                  isLight ? 'text-neutral-500' : 'text-neutral-400'
+                                }`}
+                              >
                                 {donor.paymentLabel} • {donor.createdAtLabel}
                               </div>
                             </div>
                           </div>
 
                           {donor.message && (
-                            <p className="text-xs text-neutral-300 italic leading-relaxed border-l-2 border-rose-500/40 pl-2.5">
+                            <p
+                              className={`text-xs italic leading-relaxed border-l-2 pl-2.5 ${
+                                isLight
+                                  ? 'text-neutral-700 border-rose-500/50'
+                                  : 'text-neutral-300 border-rose-500/40'
+                              }`}
+                            >
                               "{donor.message}"
                             </p>
                           )}
@@ -448,7 +583,11 @@ export const PublicDonationPage: React.FC = () => {
           onClick={() => setPaymentModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[#14171a] border border-white/15 p-6 space-y-5 shadow-2xl text-neutral-100 relative"
+            className={`w-full max-w-md rounded-3xl p-6 space-y-5 shadow-2xl relative ${
+              isLight
+                ? 'bg-white border border-neutral-200 text-neutral-900'
+                : 'bg-[#14171a] border border-white/15 text-neutral-100'
+            }`}
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
@@ -456,43 +595,79 @@ export const PublicDonationPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setPaymentModalOpen(false)}
-              className="absolute top-4 right-4 p-2 rounded-full bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+              className={`absolute top-4 right-4 p-2 rounded-full cursor-pointer ${
+                isLight
+                  ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-600'
+                  : 'bg-white/5 hover:bg-white/10 text-neutral-300'
+              }`}
               aria-label="Tutup"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div className="space-y-1 pr-8">
-              <h3 className="text-lg font-black text-white">{activePayment.label}</h3>
-              <p className="text-xs text-neutral-400">{activeCampaign.title}</p>
+              <h3 className={`text-lg font-black ${isLight ? 'text-neutral-900' : 'text-white'}`}>
+                {activePayment.label}
+              </h3>
+              <p className={`text-xs ${isLight ? 'text-neutral-600' : 'text-neutral-400'}`}>
+                {activeCampaign.title}
+              </p>
             </div>
 
             {!isOnline && (
-              <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2">
+              <div
+                className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                  isLight
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-amber-500/15 border-amber-500/30 text-amber-200'
+                }`}
+              >
                 <WifiOff className="w-4 h-4 shrink-0" />
                 <span>Mode offline: konfirmasi tersimpan di perangkat.</span>
               </div>
             )}
 
-            <div className="p-4 rounded-2xl bg-[#0d0f11] border border-white/10 space-y-3">
+            <div
+              className={`p-4 rounded-2xl border space-y-3 ${
+                isLight ? 'bg-neutral-50 border-neutral-200' : 'bg-[#0d0f11] border-white/10'
+              }`}
+            >
               <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-400">Total Donasi</span>
-                <span className="text-base font-black text-white">{formatRupiah(amount)}</span>
+                <span className={isLight ? 'text-neutral-600' : 'text-neutral-400'}>Total Donasi</span>
+                <span className={`text-base font-black ${isLight ? 'text-neutral-900' : 'text-white'}`}>
+                  {formatRupiah(amount)}
+                </span>
               </div>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-400">Tampilan Publik</span>
-                <span className="font-bold text-neutral-200">{maskedPreview} • Rp ••••••</span>
+                <span className={isLight ? 'text-neutral-600' : 'text-neutral-400'}>Tampilan Publik</span>
+                <span className={`font-bold ${isLight ? 'text-neutral-800' : 'text-neutral-200'}`}>
+                  {maskedPreview} • Rp ••••••
+                </span>
               </div>
-              <div className="pt-2 border-t border-white/10 space-y-1.5">
-                <div className="text-[11px] text-neutral-400">Kode Pembayaran:</div>
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10">
-                  <span className="text-xs font-mono font-bold text-rose-300 truncate">
+              <div className={`pt-2 border-t space-y-1.5 ${isLight ? 'border-neutral-200' : 'border-white/10'}`}>
+                <div className={`text-[11px] ${isLight ? 'text-neutral-600' : 'text-neutral-400'}`}>
+                  Kode Pembayaran:
+                </div>
+                <div
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
+                    isLight ? 'bg-white border-neutral-200' : 'bg-white/[0.04] border-white/10'
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-mono font-bold truncate ${
+                      isLight ? 'text-rose-700' : 'text-rose-300'
+                    }`}
+                  >
                     {activePayment.code}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopyCode(activePayment.code)}
-                    className="p-1.5 rounded-lg hover:bg-white/10 text-neutral-300 cursor-pointer shrink-0"
+                    className={`p-1.5 rounded-lg cursor-pointer shrink-0 ${
+                      isLight
+                        ? 'hover:bg-neutral-100 text-neutral-600'
+                        : 'hover:bg-white/10 text-neutral-300'
+                    }`}
                     title="Salin kode"
                   >
                     <Copy className="w-3.5 h-3.5" />

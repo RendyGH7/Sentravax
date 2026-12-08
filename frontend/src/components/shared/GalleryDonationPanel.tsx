@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { HeartHandshake, ArrowRight } from 'lucide-react';
 import { PATHS } from '../../app/router/paths';
+import { useTheme } from '../../app/context/theme-context';
 import {
   maskDonorName,
   loadStoredDonors,
@@ -28,6 +29,8 @@ const getSlotTransform = (offset: number) => {
 };
 
 export const GalleryDonationPanel: React.FC = () => {
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [donors] = useState<DonorEntry[]>(loadStoredDonors);
   const [step, setStep] = useState<number>(0);
 
@@ -41,29 +44,57 @@ export const GalleryDonationPanel: React.FC = () => {
 
   return (
     <div
-      data-dark-media="true"
-      className="relative rounded-3xl bg-[#111513] border border-neutral-800/90 px-5 py-10 sm:px-10 sm:py-12 shadow-2xl overflow-hidden"
+      data-dark-media={!isLight ? 'true' : undefined}
+      className={`relative rounded-3xl px-5 py-10 sm:px-10 sm:py-12 overflow-hidden transition-colors ${
+        isLight
+          ? 'bg-gradient-to-br from-rose-50 via-white to-amber-50/70 border border-rose-200/80 shadow-xl'
+          : 'bg-[#111513] border border-neutral-800/90 shadow-2xl'
+      }`}
     >
       {/* Custom Humanitarian & Generosity Artwork Backdrop */}
       <img
         src="/images/donation-banner.jpg"
         alt="Ilustrasi Solidaritas & Donasi Kemanusiaan SENTRAVAX"
         loading="lazy"
-        className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-45 select-none"
+        className={`pointer-events-none absolute inset-0 w-full h-full object-cover object-center select-none transition-all ${
+          isLight
+            ? 'brightness-150 contrast-90 saturate-110 opacity-35'
+            : 'opacity-45'
+        }`}
       />
 
       {/* Soft Radial & Vertical Scrim so Foreground Text, Button & Donor History Stay Crisp */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0f11]/75 via-[#0d0f11]/60 to-[#0d0f11]/85" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.62)_0%,_transparent_75%)]" />
+      <div
+        className={`pointer-events-none absolute inset-0 ${
+          isLight
+            ? 'bg-gradient-to-b from-white/75 via-white/55 to-rose-50/85'
+            : 'bg-gradient-to-b from-[#0d0f11]/75 via-[#0d0f11]/60 to-[#0d0f11]/85'
+        }`}
+      />
+      <div
+        className={`pointer-events-none absolute inset-0 ${
+          isLight
+            ? 'bg-[radial-gradient(ellipse_at_center,_rgba(255,255,255,0.72)_0%,_transparent_75%)]'
+            : 'bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.62)_0%,_transparent_75%)]'
+        }`}
+      />
 
       {/* Symmetrical 3-Part Vertical Stack: 1. Title & Subtitle -> 2. Centered Button -> 3. Donor History */}
       <div className="relative z-10 flex flex-col items-center text-center gap-8 sm:gap-9">
         {/* Part 1: Title & Subtitle */}
         <div className="max-w-2xl mx-auto space-y-2.5">
-          <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-snug drop-shadow-sm">
+          <h3
+            className={`text-xl sm:text-3xl font-black tracking-tight leading-snug ${
+              isLight ? 'text-neutral-900' : 'text-white drop-shadow-sm'
+            }`}
+          >
             Selamat Saja Belum Cukup. Mari Bantu Mereka Bangkit.
           </h3>
-          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-lg mx-auto">
+          <p
+            className={`text-xs sm:text-sm leading-relaxed max-w-lg mx-auto ${
+              isLight ? 'text-neutral-700' : 'text-neutral-200'
+            }`}
+          >
             Satu kebaikan Anda hari ini adalah harapan hidup bagi saudara kita di pengungsian.
           </p>
         </div>
@@ -113,13 +144,23 @@ export const GalleryDonationPanel: React.FC = () => {
                       loading="lazy"
                       className={`rounded-full object-cover shrink-0 transition-all ${
                         isCenter
-                          ? 'w-6 h-6 ring-2 ring-rose-400/75 shadow-sm'
-                          : 'w-5 h-5 ring-1 ring-white/20 opacity-85'
+                          ? isLight
+                            ? 'w-6 h-6 ring-2 ring-rose-500/75 shadow-sm'
+                            : 'w-6 h-6 ring-2 ring-rose-400/75 shadow-sm'
+                          : isLight
+                            ? 'w-5 h-5 ring-1 ring-neutral-300 opacity-85'
+                            : 'w-5 h-5 ring-1 ring-white/20 opacity-85'
                       }`}
                     />
                     <span
                       className={`font-bold transition-colors ${
-                        isCenter ? 'text-sm sm:text-base text-white' : 'text-xs text-neutral-300'
+                        isCenter
+                          ? isLight
+                            ? 'text-sm sm:text-base text-neutral-900'
+                            : 'text-sm sm:text-base text-white'
+                          : isLight
+                            ? 'text-xs text-neutral-600'
+                            : 'text-xs text-neutral-300'
                       }`}
                     >
                       {maskedName}
@@ -127,15 +168,25 @@ export const GalleryDonationPanel: React.FC = () => {
                     <span
                       className={
                         isCenter
-                          ? 'text-xs sm:text-sm text-rose-300/95 font-medium'
-                          : 'text-[11px] text-neutral-400'
+                          ? isLight
+                            ? 'text-xs sm:text-sm text-rose-700 font-semibold'
+                            : 'text-xs sm:text-sm text-rose-300/95 font-medium'
+                          : isLight
+                            ? 'text-[11px] text-neutral-500'
+                            : 'text-[11px] text-neutral-400'
                       }
                     >
                       • {donor.paymentLabel}
                     </span>
                     <span
                       className={`hidden sm:inline italic truncate ${
-                        isCenter ? 'text-xs sm:text-sm text-neutral-200 max-w-[310px]' : 'text-[11px] text-neutral-400 max-w-[270px]'
+                        isCenter
+                          ? isLight
+                            ? 'text-xs sm:text-sm text-neutral-700 max-w-[310px]'
+                            : 'text-xs sm:text-sm text-neutral-200 max-w-[310px]'
+                          : isLight
+                            ? 'text-[11px] text-neutral-500 max-w-[270px]'
+                            : 'text-[11px] text-neutral-400 max-w-[270px]'
                       }`}
                     >
                       "{donor.message}"
