@@ -203,21 +203,21 @@ export const PublicDonationPage: React.FC = () => {
           loading="eager"
           className={`pointer-events-none absolute inset-0 w-full h-full object-cover object-center select-none transition-all ${
             isLight
-              ? 'brightness-150 contrast-90 saturate-110 opacity-35'
+              ? 'opacity-90 brightness-110 contrast-115 saturate-150'
               : 'opacity-45'
           }`}
         />
         <div
           className={`pointer-events-none absolute inset-0 ${
             isLight
-              ? 'bg-gradient-to-b from-white/75 via-white/55 to-rose-50/85'
+              ? 'bg-gradient-to-b from-white/25 via-transparent to-rose-50/35'
               : 'bg-gradient-to-b from-[#0d0f11]/75 via-[#0d0f11]/55 to-[#0d0f11]/85'
           }`}
         />
         <div
           className={`pointer-events-none absolute inset-0 ${
             isLight
-              ? 'bg-[radial-gradient(ellipse_at_center,_rgba(255,255,255,0.72)_0%,_transparent_75%)]'
+              ? 'bg-[radial-gradient(ellipse_at_center,_rgba(255,255,255,0.88)_0%,_rgba(255,255,255,0.58)_42%,_transparent_74%)]'
               : 'bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.58)_0%,_transparent_75%)]'
           }`}
         />
