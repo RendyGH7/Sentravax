@@ -3,13 +3,11 @@
 namespace Tests\Feature;
 
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DeploymentCredentialIsolationTest extends TestCase
 {
-    use DatabaseTransactions;
 
     public function test_env_example_and_deployment_configs_use_runtime_app_role_and_no_migrator_secrets(): void
     {
@@ -91,12 +89,13 @@ SQL);
     {
         $migratorPass = 'mig_' . bin2hex(random_bytes(8));
         $appPass = 'app_' . bin2hex(random_bytes(8));
-        $tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'svx_p8261_' . bin2hex(random_bytes(4));
-        @mkdir($tmpDir, 0700, true);
-        $sharedCachePath = $tmpDir . DIRECTORY_SEPARATOR . 'shared_config.php';
-        $bypassCachePath = $tmpDir . DIRECTORY_SEPARATOR . 'migrator_bypass_config.php';
+        $relSharedCache = 'storage/framework/cache/p8261_shared_' . bin2hex(random_bytes(4)) . '.php';
+        $relBypassCache = 'storage/framework/cache/p8261_bypass_' . bin2hex(random_bytes(4)) . '.php';
+        $sharedCachePath = base_path($relSharedCache);
+        $bypassCachePath = base_path($relBypassCache);
 
-        // Note: CREATE ROLE outside transaction so separate child PHP processes can authenticate.
+        // Note: Not wrapped in DatabaseTransactions so temporary roles/grants commit immediately
+        // and are visible to child PHP processes without parent-child PostgreSQL lock deadlocks.
         DB::statement("DROP ROLE IF EXISTS sentravax_app_p826_test");
         DB::statement("DROP ROLE IF EXISTS sentravax_migrator_p826_test");
         DB::statement("CREATE ROLE sentravax_migrator_p826_test LOGIN PASSWORD '{$migratorPass}' NOSUPERUSER NOCREATEDB NOCREATEROLE");
@@ -119,7 +118,7 @@ SQL);
 
             // 1. Prove shared config cache ignores env DB_USERNAME when APP_CONFIG_CACHE is NOT overridden.
             $withoutBypass = $this->runLaravelIdentityProbe([
-                'APP_CONFIG_CACHE' => $sharedCachePath,
+                'APP_CONFIG_CACHE' => $relSharedCache,
                 'DB_CONNECTION' => 'pgsql',
                 'DB_DATABASE' => 'sentravax_test',
                 'DB_USERNAME' => 'sentravax_migrator_p826_test',
@@ -132,7 +131,7 @@ SQL);
             // 2. Prove isolated APP_CONFIG_CACHE bypass uses effective migrator identity & allows DDL
             //    without modifying the shared runtime config cache.
             $withBypass = $this->runLaravelIdentityProbe([
-                'APP_CONFIG_CACHE' => $bypassCachePath,
+                'APP_CONFIG_CACHE' => $relBypassCache,
                 'DB_CONNECTION' => 'pgsql',
                 'DB_DATABASE' => 'sentravax_test',
                 'DB_USERNAME' => 'sentravax_migrator_p826_test',
@@ -146,14 +145,13 @@ SQL);
 
             // 3. Prove runtime process with shared config cache stays on sentravax_app_p826_test & DDL is rejected.
             $runtimeProbe = $this->runLaravelIdentityProbe([
-                'APP_CONFIG_CACHE' => $sharedCachePath,
+                'APP_CONFIG_CACHE' => $relSharedCache,
             ]);
             $this->assertSame('sentravax_app_p826_test', $runtimeProbe['current_user']);
             $this->assertFalse($runtimeProbe['ddl_allowed']);
         } finally {
             @unlink($sharedCachePath);
             @unlink($bypassCachePath);
-            @rmdir($tmpDir);
             DB::statement('DROP TABLE IF EXISTS p8261_ddl_probe');
             DB::statement('REVOKE ALL ON SCHEMA public FROM sentravax_migrator_p826_test, sentravax_app_p826_test');
             DB::statement('REVOKE ALL ON DATABASE sentravax_test FROM sentravax_migrator_p826_test, sentravax_app_p826_test');
@@ -174,6 +172,8 @@ SQL);
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+Illuminate\Support\Facades\DB::statement("SET lock_timeout = '3s'");
+Illuminate\Support\Facades\DB::statement("SET statement_timeout = '5s'");
 $user = Illuminate\Support\Facades\DB::selectOne('SELECT current_user AS u')->u;
 $ddlAllowed = false;
 try {
@@ -199,13 +199,41 @@ PHP;
         $process = proc_open($cmd, $descriptors, $pipes, base_path(), $env);
         $this->assertIsResource($process);
         fclose($pipes[0]);
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+
+        $stdout = '';
+        $stderr = '';
+        $deadline = microtime(true) + 10.0;
+        $timedOut = false;
+
+        while (true) {
+            $stdout .= (string) stream_get_contents($pipes[1]);
+            $stderr .= (string) stream_get_contents($pipes[2]);
+            $status = proc_get_status($process);
+            if (! $status['running']) {
+                $exitCode = $status['exitcode'];
+                break;
+            }
+            if (microtime(true) >= $deadline) {
+                $timedOut = true;
+                proc_terminate($process);
+                break;
+            }
+            usleep(50000);
+        }
+
+        $stdout .= (string) stream_get_contents($pipes[1]);
+        $stderr .= (string) stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
-        $exitCode = proc_close($process);
+        $closedCode = proc_close($process);
+        if (! isset($exitCode) || $exitCode === -1) {
+            $exitCode = $closedCode;
+        }
 
-        $this->assertSame(0, $exitCode, "Probe process failed: {$stderr}");
+        $this->assertFalse($timedOut, 'Laravel identity probe subprocess timed out after 10s.');
+        $this->assertSame(0, $exitCode, "Probe process failed (exit={$exitCode}): {$stderr}");
         $decoded = json_decode((string) $stdout, true);
         $this->assertIsArray($decoded, "Invalid probe output: {$stdout}");
 
