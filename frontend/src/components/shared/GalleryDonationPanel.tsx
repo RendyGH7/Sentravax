@@ -40,7 +40,10 @@ export const GalleryDonationPanel: React.FC = () => {
   }, [donors.length]);
 
   return (
-    <div className="relative rounded-3xl bg-[#111513] border border-neutral-800/90 px-5 py-10 sm:px-10 sm:py-12 shadow-2xl overflow-hidden">
+    <div
+      data-dark-media="true"
+      className="relative rounded-3xl bg-[#111513] border border-neutral-800/90 px-5 py-10 sm:px-10 sm:py-12 shadow-2xl overflow-hidden"
+    >
       {/* Custom Humanitarian & Generosity Artwork Backdrop */}
       <img
         src="/images/donation-banner.jpg"
@@ -50,8 +53,8 @@ export const GalleryDonationPanel: React.FC = () => {
       />
 
       {/* Soft Radial & Vertical Scrim so Foreground Text, Button & Donor History Stay Crisp */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0f11]/65 via-[#0d0f11]/45 to-[#0d0f11]/80" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.52)_0%,_transparent_75%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0f11]/75 via-[#0d0f11]/60 to-[#0d0f11]/85" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(13,15,17,0.62)_0%,_transparent_75%)]" />
 
       {/* Symmetrical 3-Part Vertical Stack: 1. Title & Subtitle -> 2. Centered Button -> 3. Donor History */}
       <div className="relative z-10 flex flex-col items-center text-center gap-8 sm:gap-9">
