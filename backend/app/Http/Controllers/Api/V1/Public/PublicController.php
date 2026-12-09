@@ -70,7 +70,7 @@ class PublicController extends Controller
      */
     public function checkLocation(Request $request): JsonResponse
     {
-        // Support both latitude/lat and longitude/lon
+        // Support both latitude/lat and longitude/lon, or region_id lookup without GPS
         $lat = $request->input('latitude') ?? $request->input('lat');
         $lon = $request->input('longitude') ?? $request->input('lon');
 
@@ -80,15 +80,28 @@ class PublicController extends Controller
         ]);
 
         $validated = $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'required_without:region_id', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_without:region_id', 'numeric', 'between:-180,180'],
             'region_id' => ['nullable', 'integer', 'exists:regions,id'],
         ]);
 
+        $resolvedLat = isset($validated['latitude']) ? (float) $validated['latitude'] : null;
+        $resolvedLon = isset($validated['longitude']) ? (float) $validated['longitude'] : null;
+        $regionId = isset($validated['region_id']) ? (int) $validated['region_id'] : null;
+
+        if (($resolvedLat === null || $resolvedLon === null) && $regionId !== null) {
+            $coords = DB::table('regions')
+                ->selectRaw('ST_Y(center_point) as lat, ST_X(center_point) as lon')
+                ->where('id', $regionId)
+                ->first();
+            $resolvedLat = $coords?->lat !== null ? (float) $coords->lat : -6.2088;
+            $resolvedLon = $coords?->lon !== null ? (float) $coords->lon : 106.8456;
+        }
+
         $result = $this->preparednessService->checkLocation(
-            (float) $validated['latitude'],
-            (float) $validated['longitude'],
-            isset($validated['region_id']) ? (int) $validated['region_id'] : null
+            (float) $resolvedLat,
+            (float) $resolvedLon,
+            $regionId
         );
 
         return response()->json([

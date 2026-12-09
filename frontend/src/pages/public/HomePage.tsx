@@ -515,11 +515,18 @@ export const HomePage: React.FC = () => {
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  const handleCopy = (text: string, fieldName: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(fieldName);
-    toast.success(`${fieldName} disalin ke clipboard.`);
-    setTimeout(() => setCopiedField(null), 2000);
+  const handleCopy = async (text: string, fieldName: string) => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API unavailable');
+      }
+      await navigator.clipboard.writeText(text);
+      setCopiedField(fieldName);
+      toast.success(`${fieldName} disalin ke clipboard.`);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch {
+      toast.error(`Gagal menyalin ${fieldName}. Silakan salin secara manual.`);
+    }
   };
 
   useEffect(() => {
