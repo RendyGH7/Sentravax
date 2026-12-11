@@ -181,7 +181,7 @@ const CITIZEN_REVIEWS: Testimonial[] = [
   },
   {
     id: '7',
-    name: 'Pak Joko Suwarno',
+    name: 'Pak Jokowi Suwarno',
     role: 'Ketua RW & Forum Kesiapsiagaan Bencana',
     city: 'Sleman, D.I. Yogyakarta',
     avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=160&h=160',
