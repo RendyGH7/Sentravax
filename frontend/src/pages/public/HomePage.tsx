@@ -149,7 +149,7 @@ const CITIZEN_REVIEWS: Testimonial[] = [
   },
   {
     id: '5',
-    name: 'dr. Siti Nurhaliza',
+    name: 'dr. Siti Nuraliza',
     role: 'Dokter Umum & Penanggung Jawab Puskesmas',
     city: 'Padang, Sumatera Barat',
     avatarUrl: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=160&h=160',
