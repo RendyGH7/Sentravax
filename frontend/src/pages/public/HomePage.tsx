@@ -133,7 +133,7 @@ const CITIZEN_REVIEWS: Testimonial[] = [
   },
   {
     id: '4',
-    name: 'Alexander Weber',
+    name: 'Alexander Wyber',
     role: 'Expat Resident & Systems Architect',
     city: 'Canggu, Bali',
     avatarUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=160&h=160',
