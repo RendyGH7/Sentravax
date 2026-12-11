@@ -197,7 +197,7 @@ const CITIZEN_REVIEWS: Testimonial[] = [
   },
   {
     id: '8',
-    name: 'Dimas Pratama',
+    name: 'Dimas Pratama nindra',
     role: 'Mahasiswa Perantau (Gen Z)',
     city: 'Malang, Jawa Timur',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=160&h=160',
