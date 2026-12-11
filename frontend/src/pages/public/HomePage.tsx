@@ -165,7 +165,7 @@ const CITIZEN_REVIEWS: Testimonial[] = [
   },
   {
     id: '6',
-    name: 'Emily Zhang',
+    name: 'Emiliy Zhang',
     role: 'International Health Volunteer & Researcher',
     city: 'Yogyakarta',
     avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=160&h=160',
